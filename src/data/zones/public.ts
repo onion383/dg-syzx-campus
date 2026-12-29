@@ -1,0 +1,50 @@
+import type { BuildingDef } from '../campus'
+
+/** 公共区：体育馆、图书馆、行政办公楼、艺术楼（地图像素坐标，见 data/campus.ts 的说明） */
+export const publicBuildings: BuildingDef[] = [
+  {
+    id: 'gym',
+    name: '体育馆',
+    shortName: '体育馆',
+    kind: 'gym',
+    material: 'tile',
+    description: '中大跨室内体育馆，南侧入口；室内为钢桁架屋盖 + 蓝色运动地面（照片 30 周年庆典）。',
+    volumes: [{ rect: { x: 450, y: 236, w: 165, h: 236 }, height: 23, floors: 1 }],
+    window: { width: 2.4, height: 3.2, spacing: 7 },
+    signs: [{ text: '为每一个学生的终身发展夯实基础', px: 532.5, py: 472, side: 's', y: 27.72, width: 59, height: 3.64 }],
+    entrance: { px: 532.5, py: 472, side: 's', width: 7.4, height: 3.8, canopy: true, steps: true },
+  },
+  {
+    id: 'library',
+    name: '图书馆',
+    shortName: '图书馆',
+    kind: 'library',
+    material: 'tile',
+    description: '图书馆三层为报告厅（地图/公众号信息）；东侧为入口。',
+    volumes: [{ rect: { x: 218, y: 540, w: 110, h: 115 }, height: 19.5, floors: 5 }],
+    signs: [{ text: '图书馆', px: 328, py: 575, side: 'e', y: 17.3, width: 5, height: 1.5 }],
+    entrance: { px: 328, py: 588, side: 'e', width: 4.2, height: 3.2, canopy: true, steps: true },
+  },
+  {
+    id: 'admin',
+    name: '行政办公楼',
+    shortName: '行政办公楼',
+    kind: 'admin',
+    material: 'tile',
+    description: '图书馆东侧的窄长体量，约 8 层（估算）。',
+    volumes: [{ rect: { x: 386, y: 540, w: 46, h: 110 }, height: 29, floors: 8 }],
+    signs: [{ text: '行政办公楼', px: 432, py: 584, side: 'e', y: 26.8, width: 5.5, height: 1.5 }],
+    entrance: { px: 432, py: 606, side: 'e', width: 3.4, height: 3.2, canopy: true, steps: true },
+  },
+  {
+    id: 'art',
+    name: '艺术楼',
+    shortName: '艺术楼',
+    kind: 'art',
+    material: 'tile',
+    description: '行政办公楼南侧、教学区东北角；照片 172915 右侧可见“艺”字。',
+    volumes: [{ rect: { x: 355, y: 652, w: 104, h: 48 }, height: 15, floors: 4 }],
+    signs: [{ text: '艺术楼', px: 407, py: 700, side: 's', y: 13.2, width: 5, height: 1.4 }],
+    entrance: { px: 407, py: 700, side: 's', width: 4.2, height: 3.4, canopy: true, steps: true },
+  },
+]

@@ -1,0 +1,229 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { gateApproach } from './data/campus'
+import Minimap from './components/Minimap.vue'
+import { CampusExperience, type PlayerMapPose } from './three/experience'
+import './styles/app.css'
+
+type Status = 'loading' | 'ready' | 'error'
+
+const container = ref<HTMLDivElement | null>(null)
+const status = ref<Status>('loading')
+const locked = ref(false)
+const started = ref(false)
+const location = ref('东南门')
+const errorMessage = ref('')
+const progressLoaded = ref(0)
+const progressTotal = ref(0)
+const pose = ref<PlayerMapPose | null>(null)
+const destination = ref('')
+const anniversary = ref(false)
+const viewpoints = [
+  { name: '东南门 · 门卫室', x: 519, y: gateApproach.end + 31, yaw: -.69, pitch: .085 },
+  { name: '体育馆正面', x: 532.5, y: 590, yaw: 0, pitch: .29 },
+  { name: '中心广场', x: 518, y: 1090, yaw: 0, pitch: 0.11 },
+  { name: '医务室旁 · 高三楼坡口', x: 456, y: 1036, yaw: Math.PI/2, pitch: .035 },
+  { name: '二期 · 教学3号楼', x: 282, y: 979, yaw: Math.PI, pitch: .27 },
+  { name: '三期 · 中庭平台', x: 204, y: 1024, yaw: 2.26, pitch: .37 },
+  { name: '三期 · 架空连廊', x: 302, y: 1022, yaw: Math.PI/2, pitch: .28 },
+  { name: '教学实验楼大台阶', x: 516, y: 820, yaw: Math.PI/2, pitch: 0.29 },
+  { name: '高一教学楼中庭', x: 265, y: 791, yaw: Math.PI/2, pitch: 0.43 },
+  { name: '高三教学楼窗前', x: 245, y: 1052, yaw: Math.PI, pitch: 0.17 },
+  { name: '1 号宿舍楼下', x: 608, y: 646, yaw: -Math.PI/2, pitch: .37 },
+  { name: '老宿舍 · 楼梯间', x: 705.5, y: 659.25, yaw: 0, pitch: .18 },
+  { name: '1 号饭堂前', x: 560, y: 820, yaw: -Math.PI/2, pitch: .28 },
+  { name: '1 号饭堂 · 侧门', x: 678, y: 916, yaw: 0, pitch: .23 },
+  { name: '2 号饭堂前', x: 539, y: 222, yaw: 0, pitch: 0.56 },
+  { name: '田径场 · 入口1', x: 883, y: 959, yaw: -Math.PI / 2, pitch: -.16 },
+  { name: '田径场 · 入口2', x: 883, y: 714, yaw: -Math.PI / 2, pitch: -.16 },
+  { name: '田径场 · 南弯道', x: 1058, y: 985, yaw: Math.PI, pitch: -.1 },
+  { name: '田径场 · 主席台', x: 1014, y: 863, yaw: Math.PI / 2, pitch: 0.12 },
+]
+
+let experience: CampusExperience | null = null
+let errorTimer: number | undefined
+
+const progressPercent = computed(() => {
+  if (status.value === 'ready') return 100
+  if (progressTotal.value <= 0) return 0
+  return Math.min(99, Math.round((progressLoaded.value / progressTotal.value) * 100))
+})
+
+onMounted(() => {
+  if (!container.value) return
+  try {
+    experience = new CampusExperience(container.value, {
+      onReady: () => {
+        status.value = 'ready'
+      },
+      onProgress: (loaded, total) => {
+        progressLoaded.value = loaded
+        progressTotal.value = total
+      },
+      onLockChange: (value) => {
+        locked.value = value
+        if (value) started.value = true
+      },
+      onLocationChange: (label) => {
+        location.value = label
+      },
+      onPlayerUpdate: (nextPose) => {
+        pose.value = nextPose
+      },
+      onError: (message) => showError(message),
+    })
+    if (import.meta.env.DEV) {
+      ;(window as unknown as { __campusExperience?: CampusExperience }).__campusExperience =
+        experience
+    }
+  } catch (error) {
+    console.error(error)
+    status.value = 'error'
+    errorMessage.value =
+      '无法初始化 WebGL 渲染器。请使用支持 WebGL 2 的桌面浏览器（建议 Chrome / Edge），并确认已启用硬件加速。'
+  }
+})
+
+onBeforeUnmount(() => {
+  if (errorTimer !== undefined) window.clearTimeout(errorTimer)
+  experience?.dispose()
+  experience = null
+  if (import.meta.env.DEV) {
+    delete (window as unknown as { __campusExperience?: CampusExperience }).__campusExperience
+  }
+})
+
+function showError(message: string): void {
+  errorMessage.value = message
+  if (errorTimer !== undefined) window.clearTimeout(errorTimer)
+  errorTimer = window.setTimeout(() => {
+    if (errorMessage.value === message) errorMessage.value = ''
+  }, 5000)
+}
+
+function enter(): void {
+  const place = viewpoints.find(p => p.name === destination.value)
+  if (place) experience?.teleportToMap(place.x, place.y, place.yaw, place.pitch)
+  else if(destination.value==='gate') experience?.resetPlayer()
+  destination.value=''
+  experience?.enter()
+}
+</script>
+
+<template>
+  <div class="app">
+    <div ref="container" class="viewport"></div>
+    <div class="vignette" aria-hidden="true"></div>
+
+    <Transition name="fade">
+      <div v-if="locked" class="hud">
+        <header class="hud-top">
+          <div class="brand glass">
+            <span class="brand-mark" aria-hidden="true"></span>
+            <div>
+              <strong>东莞实验中学</strong>
+              <small>3D 校园漫游 · 外景 v0</small>
+            </div>
+          </div>
+          <div class="location glass">
+            <span class="pin" aria-hidden="true"></span>
+            <div>
+              <small>当前位置</small>
+              <strong>{{ location }}</strong>
+            </div>
+          </div>
+        </header>
+
+        <div class="minimap-position">
+          <Minimap :pose="pose" />
+        </div>
+
+        <div class="crosshair" aria-hidden="true"></div>
+
+        <footer class="controls-hint glass">
+          <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动</span>
+          <i></i>
+          <span><kbd>鼠标</kbd> 环视</span>
+          <i></i>
+          <span><kbd>Shift</kbd> 奔跑</span>
+          <i></i>
+          <span><kbd>R</kbd> 回到东南门</span>
+          <i></i>
+          <span><kbd>Esc</kbd> 暂停</span>
+        </footer>
+      </div>
+    </Transition>
+
+    <section v-if="!locked && status !== 'error'" class="gate">
+      <div class="panel glass-panel">
+        <p class="eyebrow">DONGGUAN EXPERIMENTAL MIDDLE SCHOOL</p>
+        <h1>东莞实验中学</h1>
+        <p class="subtitle">3D 校园漫游 · 外景 v0</p>
+
+        <p v-if="status === 'ready'" class="lead">
+          沿主干道走过中心雕塑，或直接到教学楼中庭看看。按 Esc 可以切换地点。当前开放校园外景。
+        </p>
+        <p v-else class="lead">
+          正在布置校园、加载贴图和天空… <span class="progress-number">{{ progressPercent }}%</span>
+        </p>
+
+        <div v-if="status === 'loading'" class="progress" aria-hidden="true">
+          <div class="progress-bar" :style="{ width: `${Math.max(progressPercent, 6)}%` }"></div>
+        </div>
+
+        <ul v-if="status === 'ready'" class="controls-grid">
+          <li><kbd>W A S D</kbd><span>行走（方向键也可以）</span></li>
+          <li><kbd>鼠标</kbd><span>环视四周</span></li>
+          <li><kbd>Shift</kbd><span>加速奔跑</span></li>
+          <li><kbd>R</kbd><span>回到东南门</span></li>
+          <li><kbd>Esc</kbd><span>释放鼠标、暂停漫游</span></li>
+        </ul>
+
+        <label v-if="status==='ready'" class="destination">
+          出发地点
+          <select v-model="destination">
+            <option value="">{{ started ? '当前位置' : '东南门' }}</option>
+            <option v-if="started" value="gate">东南门</option>
+            <option v-for="p in viewpoints" :value="p.name" :key="p.name">{{p.name}}</option>
+          </select>
+        </label>
+          <label v-if="status==='ready'" class="destination">
+            体育馆 · 三十周年校庆布置
+            <input v-model="anniversary" type="checkbox" @change="experience?.setGymAnniversary(anniversary)" />
+          </label>
+          <button class="enter-button" :disabled="status !== 'ready'" type="button" @click="enter">
+          <span>{{ destination ? '前往所选地点' : started ? '继续漫游' : '进入校园' }}</span>
+          <span class="arrow" aria-hidden="true">→</span>
+        </button>
+
+        <p v-if="status === 'ready'" class="hint">
+          点击后浏览器会锁定鼠标指针，按 Esc 可随时退出。建议使用桌面版 Chrome / Edge 和独立显卡。
+        </p>
+        <p v-else class="hint">首次进入需要加载建筑、玻璃反射和天空，耗时取决于设备与网速。</p>
+
+        <p class="legal-note">
+          非官方校友个人作品，仅作校园可视化练习。布局参考用户提供的 2023 年校园示意图与公开卫星图；
+          建筑高度、室内和细节多为估算，不代表学校官方信息。
+        </p>
+      </div>
+
+      <aside v-if="status === 'ready'" class="gate-side">
+        <Minimap :pose="pose" />
+        <p class="side-note">小地图会显示你的位置和朝向</p>
+      </aside>
+    </section>
+
+    <Transition name="toast">
+      <div v-if="errorMessage && status !== 'error'" class="toast" role="alert">
+        {{ errorMessage }}
+      </div>
+    </Transition>
+
+    <div v-if="status === 'error'" class="webgl-error">
+      <div class="glass-panel error-card">
+        <h2>无法启动 3D 场景</h2>
+        <p>{{ errorMessage }}</p>
+      </div>
+    </div>
+  </div>
+</template>
