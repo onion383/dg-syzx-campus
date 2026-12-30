@@ -62,7 +62,7 @@ export function buildSeniorApproach(group: THREE.Group, colliders: THREE.Box3[],
   }
   function block(x: number, z: number, w: number, d: number) {
     colliders.push(
-      new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(x, 1.3, z), new THREE.Vector3(w, 2.6, d)),
+      new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(x, high/2+1, z), new THREE.Vector3(w, high+2, d)),
     )
   }
   for (const rect of SENIOR_DECKS) {
@@ -71,9 +71,10 @@ export function buildSeniorApproach(group: THREE.Group, colliders: THREE.Box3[],
     box(r.cx, high + 0.005, r.cz, r.w, 0.01, r.d, paving, 2)
   }
   // The south entrance already has two shallow Blender steps on the landing.
-  for (let i = 0; i < 6; i++) {
-    const h = (high * (i + 1)) / 6
-    box(stairs.cx, h / 2, stairs.maxZ - ((i + 0.5) * stairs.d) / 6, stairs.w, h, stairs.d / 6, m.stone, 2)
+  const risers=Math.round(high/.14)
+  for (let i = 0; i < risers; i++) {
+    const h = (high * (i + 1)) / risers
+    box(stairs.cx, h / 2, stairs.maxZ - ((i + 0.5) * stairs.d) / risers, stairs.w, h, stairs.d / risers, m.stone, 2)
   }
 
   // A rigid inclined plane with world-scale UVs. The walk height uses the same endpoints.

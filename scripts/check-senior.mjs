@@ -28,10 +28,10 @@ try {
     for (let x = r.x + r.w; x >= r.x; x -= 0.25) {
       const p = mapToWorld(x, lane)
       const h = world(p.x, p.z)
-      assert.ok(h >= prev - 1e-6 && h - prev < 0.01)
+      assert.ok(h >= prev - 1e-6 && h - prev <= height * .25 / r.w + 1e-6)
       prev = h
       if (x === r.x + r.w || x === r.x) continue
-      ray.set(new THREE.Vector3(p.x, 4, p.z), new THREE.Vector3(0, -1, 0))
+      ray.set(new THREE.Vector3(p.x, height + 1, p.z), new THREE.Vector3(0, -1, 0))
       const hit = ray.intersectObject(ramp)[0]
       assert.ok(hit && Math.abs(hit.point.y - h) < 0.015, 'ramp surface and player height must agree')
       const player = new THREE.Box3().setFromCenterAndSize(

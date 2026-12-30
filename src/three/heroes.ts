@@ -51,19 +51,20 @@ const HERO_ASSETS: HeroAssetDef[] = [
     ids: ['teacherOffice'],
     url: 'models/teacherOffice.glb',
     // 教师办公楼 rect x180..214, y730..930
-    originPx: { x: 197, y: 830 },
+    originPx: { x: 197, y: 820 },
+    baseY: TEACH1_PODIUM_Y,
   },
   {
     ids: ['tansuo'],
     url: 'models/tansuo.glb',
     // 探究楼 rect x350..380, y950..1000
-    originPx: { x: 365, y: 975 },
+    originPx: { x: 401, y: 975 }, baseY: TEACH1_PODIUM_Y,
   },
   {
     ids: ['clinic'],
     url: 'models/clinic.glb',
     // 医务室 rect x380..455, y950..1000
-    originPx: { x: 417.5, y: 975 },
+    originPx: { x: 432.5, y: 975 }, baseY: TEACH1_PODIUM_Y,
   },
   {
     ids: ['gym'],
@@ -213,6 +214,7 @@ export function loadBlenderHeroes(
         // backwards.  Never apply the generic facade overlay to the gate.
         if (data?.[id] && id !== 'se-gate') decorate(model, id, data[id])
         if (id === 'teach1') trimLegacyWing(model)
+        if(id==='clinic'||id==='tansuo') model.scale.x=.6
         if (id === 'gym') detailGym(model)
         if (id === 'se-gate') finishGate(model, materials, manager, colliders)
         root.add(model)

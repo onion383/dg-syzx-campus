@@ -83,8 +83,8 @@ export const teachingBuildings: BuildingDef[] = [
     kind: 'teaching',
     material: 'tile',
     description: '高一教学楼东南角的竖向小体量。',
-    volumes: [{ rect: { x: 350, y: 950, w: 30, h: 50 }, height: 18, floors: 5 }],
-    signs: [{ text: '探究楼', px: 365, py: 1000, side: 's', y: 16.2, width: 3.2, height: 1.0 }],
+    volumes: [{ rect: { x: 392, y: 950, w: 18, h: 50 }, height: 18, floors: 5 }],
+    signs: [{ text: '探究楼', px: 401, py: 1000, side: 's', y: 16.2, width: 3.2, height: 1.0 }],
   },
   {
     id: 'clinic',
@@ -93,8 +93,8 @@ export const teachingBuildings: BuildingDef[] = [
     kind: 'medical',
     material: 'tile',
     description: '地图标注“医务室（心理健康…）”，位于教学区东南侧。',
-    volumes: [{ rect: { x: 380, y: 950, w: 75, h: 50 }, height: 8, floors: 2 }],
-    signs: [{ text: '医务室', px: 417, py: 1000, side: 's', y: 6.4, width: 4, height: 1.0 }],
-    entrance: { px: 417, py: 1000, side: 's', width: 2.6, height: 2.7, canopy: true, steps: false },
+    volumes: [{ rect: { x: 410, y: 950, w: 45, h: 50 }, height: 8, floors: 2 }],
+    signs: [{ text: '医务室', px: 433, py: 1000, side: 's', y: 6.4, width: 4, height: 1.0 }],
+    entrance: { px: 433, py: 1000, side: 's', width: 2.6, height: 2.7, canopy: true, steps: false },
   },
 ]

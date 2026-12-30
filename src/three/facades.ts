@@ -1,8 +1,10 @@
+import {insideYard,phaseOne} from './phaseOne'
 import * as THREE from 'three'
 import { SCIENCE_LOBBY } from '../data/terrain'
 import { scienceGlass, scienceTile } from './scienceMaterials'
 import { buildOldDorm } from './oldDorm'
 import { gymGlazing } from './gym'
+import { buildGymSides } from './gymSides'
 import type { Materials } from './materials'
 import { facadeMaterials, finishWall, createGlazing } from './facadeMaterials'
 import { assetUrl, mulberry32, createTextTexture } from './textures'
@@ -66,7 +68,9 @@ export function createFacades(m: Materials, manager: THREE.LoadingManager, colli
   return (model: THREE.Group, id: string, data?: Facade) => {
     const probe = loader.load(assetUrl('reflections/' + id + '.webp'))
     probe.colorSpace = THREE.SRGBColorSpace
-    if (id === 'gym') gymGlazing(model, probe)
+    if (id === 'gym') {
+      gymGlazing(model, probe)
+    }
     const mats = { ...shared, glass: createGlazing(probe) }
     const rng = mulberry32(830 + id.charCodeAt(0) * 13 + id.length)
     const batches = new Map<
@@ -99,6 +103,21 @@ export function createFacades(m: Materials, manager: THREE.LoadingManager, colli
       buildOldDorm(model,id,m,mats,colliders,add,fabrics,cloth)
       return finishBatches()
     }
+    if(id==='teacherOffice'){
+      model.clear()
+      phaseOne(model,true,m,mats,add,colliders)
+      return finishBatches()
+    }
+    if(id==='teach1'){
+      data={...data,windows:data.windows.filter(([x,,z])=>!insideYard(x,z)),
+        curtains:data.curtains?.filter(([x,,z])=>!insideYard(x,z)),
+        ac:data.ac?.filter(([x,,z])=>!insideYard(x,z)),
+        decks:data.decks?.filter(([x,,z])=>!insideYard(x,z))}
+    }
+    if(id==='science'){
+      const outside=([,y,z,,,d]:number[])=>y>3.18 || z+d/2< -5.1 || z-d/2>0
+      data={...data,windows:data.windows.filter(outside),curtains:data.curtains?.filter(outside)}
+    }
     const tower = id === 'dorm5-canteen2' || id === 'teacher-dorm'
     const start = id === 'dorm5-canteen2' ? 11 : 0
     const floor = tower
@@ -115,6 +134,22 @@ export function createFacades(m: Materials, manager: THREE.LoadingManager, colli
       if (id==='bigsteps' && o.material!==m.brass && !o.material.name.startsWith('led')) {
         o.visible=false
         return
+      }
+      if(id==='science' && o.material!==m.windowGlass && o.material!==m.windowGlassCurtain){
+        // Remove the imported ground-floor wall and frame faces across the passage.
+        const g=o.geometry as THREE.BufferGeometry
+        g.computeBoundingBox()
+        if(g.boundingBox!.min.y<3.18){
+          const p=g.attributes.position, idx=g.index
+          const keep:number[]=[]
+          for(let i=0;i<(idx?.count??p.count);i+=3){
+            const a=idx?.getX(i)??i,b=idx?.getX(i+1)??i+1,c=idx?.getX(i+2)??i+2
+            if(Math.min(p.getY(a),p.getY(b),p.getY(c))>=3.18 ||
+              Math.min(p.getZ(a),p.getZ(b),p.getZ(c))>=0 ||
+              Math.max(p.getZ(a),p.getZ(b),p.getZ(c))<=-5.1) keep.push(a,b,c)
+          }
+          g.setIndex(keep)
+        }
       }
       // 保留 Blender 的立体字，按照片中每片墙垛的中心重新排版。
       if (id === 'science' && o.material.name === 'plaqueRed') o.visible = false
@@ -148,6 +183,25 @@ export function createFacades(m: Materials, manager: THREE.LoadingManager, colli
       if (id === 'clinic' && o.material === m.brass) o.position.y += 0.95
       if (o.material === m.stonePaint) o.material = stucco
     })
+    if(id==='teach1') phaseOne(model,false,m,mats,add,colliders)
+    if(id==='science'){
+      // Recessed infill behind the original windows, with an open east-west lobby.
+      for(const [a,b] of [[-34,-5.1],[0,34]])
+        add(boxGeometryWorldUV(21.62,3.2,b-a),wall,0xffffff,0,1.6,(a+b)/2,1,1,1)
+      add(boxGeometryWorldUV(21.62,15.4,67.86),wall,0xffffff,0,10.9,0,1,1,1)
+      add(cube,mats.concrete,0xeee9d8,0,3.12,-2.55,21.76,.18,5.1)
+      add(cube,mats.metal,0xb43626,0,2.89,-4.72,21.76,.1,.1)
+      for(let i=-3;i<=3;i++){
+        add(cube,m.lampGlow,0xffffff,i*3,3,-2.55,.58,.055,.58)
+        for(const s of [-1,1]){
+          const z=-2.55+s*2.48
+          add(cube,mats.metal,0x95372a,i*3,1.59,z,2.38,1.25,.09)
+          add(cube,mats.concrete,0xe7dfc9,i*3,1.59,z-s*.052,2.24,1.11,.03)
+          for(let k=-1;k<=1;k++) add(cube,mats.concrete,k?0x92b4c1:0x457587,i*3+k*.69,1.54,z-s*.076,.62,.79,.02)
+        }
+      }
+    }
+    if (id === 'gym') buildGymSides(model,m,probe,colliders)
     if (id === 'teach3') {
       // Door locations are inferred from the solid piers between the grouped windows.
       for (const dx of [-3.15, 0.55, 5.32, 12.35, 16.15, 22.22, 27.3, 33.02, 38.12]) {
@@ -189,6 +243,7 @@ export function createFacades(m: Materials, manager: THREE.LoadingManager, colli
     for (const panes of [data.windows, data.curtains ?? []]) {
       for (const panel of panes) {
         const [px, y, pz, w, h, d] = panel
+        if(id==='gym' && Math.abs(px)>28) continue
         const a = orientation(panel, data.blocks),
           wide = Math.max(w, d)
         const sin = Math.sin(a),
@@ -555,7 +610,15 @@ export function createFacades(m: Materials, manager: THREE.LoadingManager, colli
       const {foot,run,rise,steps,halfWidth:w,rear}=SCIENCE_LOBBY
       const head=foot-run
       const tread=run/steps, riser=rise/steps
-      tile((rear-9.46)/2,5.53,0,rear+9.46,11.06,20.4)
+      const mid=(rear-9.46)/2
+      tile(mid,7.13,0,rear+9.46,7.86,20.4)
+      tile(mid,1.6,-5.1,rear+9.46,3.2,10.2)
+      tile(mid,1.6,(10.2+w)/2,rear+9.46,3.2,10.2-w)
+      for(const x of [-8,-5,-2,1]) add(cube,m.lampGlow,white,x,3.155,w/2,.56,.07,.56)
+      tile(9.3,2.94,w/2,.42,.52,w)
+      const exit=new THREE.MeshBasicMaterial({map:createTextTexture('安全出口',{height:128,color:'#ffffff'})})
+      add(cube,mats.metal,0x136846,9.07,2.93,w/2,.05,.32,1.05)
+      add(plane,exit,white,9.035,2.93,w/2,.88,.25,1,-Math.PI/2)
       tile((rear+9.42)/2,8.58,0,9.42-rear,4.96,2*w)
       for(const s of [-1,1]){
         tile(5.94,5.53,s*(10.2+w)/2,6.68,11.06,10.2-w)
@@ -568,22 +631,22 @@ export function createFacades(m: Materials, manager: THREE.LoadingManager, colli
         for(let j=0;j<8;j++)
           add(cube,mats.concrete,0x768895,9.53,1.32+.116*j,s*8.57,.035,.025,2.36)
       }
-      add(cube,mats.concrete,0xab9280,(rear+head)/2,rise/2,0,head-rear,rise,2*w)
-      add(cube,mats.metal,0x332d29,rear+.04,rise+1.34,0,.07,2.68,4.62)
-      for(const z of [-1.52,0,1.52]){
-        add(cube,mats.metal,0x594536,rear+.11,rise+1.22,z,.09,2.43,1.45)
-        add(cube,glass,0x27424a,rear+.17,rise+1.58,z,.05,1.28,1.17)
+      add(cube,mats.concrete,0xab9280,(rear+head)/2,rise/2,-w/2,head-rear,rise,w)
+      add(cube,mats.metal,0x332d29,rear+.04,rise+1.34,-w/2,.07,2.68,w)
+      for(const z of [-1.95,-.7]){
+        add(cube,mats.metal,0x594536,rear+.11,rise+1.22,z,.09,2.43,1.2)
+        add(cube,glass,0x27424a,rear+.17,rise+1.58,z,.05,1.28,.98)
       }
       for(let i=0;i<steps;i++){
         const h=(i+1)*riser,x=foot-i*tread
-        add(cube,mats.concrete,0xb59886,x-tread/2,h/2,0,tread,h,2*w)
-        add(cube,mats.concrete,0xd4b9a1,x-tread/2+.009,h-.019,0,tread+.018,.038,2*w)
-        add(cube,mats.metal,0x756456,x-.025,h+.003,0,.024,.008,2*w)
+        add(cube,mats.concrete,0xb59886,x-tread/2,h/2,-w/2,tread,h,w)
+        add(cube,mats.concrete,0xd4b9a1,x-tread/2+.009,h-.019,-w/2,tread+.018,.038,w)
+        add(cube,mats.metal,0x756456,x-.025,h+.003,-w/2,.024,.008,w)
       }
       const rail=new THREE.CylinderGeometry(.032,.032,Math.hypot(run,rise),14)
         .rotateZ(Math.atan2(run,rise))
       for(const s of [-1,1]){
-        const z=s*(w-.14)
+        const z=-w/2+s*(w/2-.14)
         for(const h of [.57,.94]){
           add(rail,mats.metal,frame,foot-run/2,rise/2+h,z,1,1,1)
           add(cube,mats.metal,frame,(head+rear)/2,rise+h,z,head-rear,.055,.055)
@@ -616,37 +679,6 @@ export function createFacades(m: Materials, manager: THREE.LoadingManager, colli
       colliders.push(new THREE.Box3().setFromCenterAndSize(center, new THREE.Vector3(w, 4, d)))
     }
     const ivory = 0xe8e7de, graphite = 0x394143
-    if (id === 'teach1') {
-      // 00:30 and 00:38. The two voids share a spine but have different depths.
-      for (const [north, south] of [[-40.12, -21.42], [-16.32, 0.68]]) {
-        const left = -17.34, right = 7.14, inset = 2.35, cut = 3.44
-        const a = left + inset, b = right - inset, c = north + inset, d = south - inset
-        const rim = [[a+cut,c],[b-cut,c],[b,c+cut],[b,d-cut],[b-cut,d],[a+cut,d],[a,d-cut],[a,c+cut]]
-        const shape = new THREE.Shape([
-          [left,north],[right,north],[right,south],[left,south]
-        ].map(([x,z])=>new THREE.Vector2(x,-z)))
-        shape.holes.push(new THREE.Path(rim.map(([x,z])=>new THREE.Vector2(x,-z))))
-        const slab = new THREE.ExtrudeGeometry(shape,{depth:0.29,bevelEnabled:false})
-        slab.rotateX(-Math.PI/2)
-        for (let j=1;j<=6;j++) {
-          const y=j*floor
-          add(slab,mats.concrete,j===6?0x898681:ivory,0,y-.14,0,1,1,1)
-          for (const [i,[x,z]] of rim.entries()) {
-            const [u,v]=rim[(i+1)%rim.length]
-            const len=Math.hypot(u-x,v-z), angle=Math.atan2(z-v,u-x)
-            const mx=(x+u)/2, mz=(z+v)/2
-            add(cube,mats.concrete,ivory,mx,y-.065,mz,len+.09,.55,.17,angle)
-            const h = j === 6 ? 0.63 : 0.79
-            add(cube,mats.concrete,ivory,mx,y+.18+h/2,mz,len+.08,h,.16,angle)
-            add(cube,mats.metal,j===6?0xaaa9a2:graphite,mx,y+.21+h,mz,len+.1,.065,.19,angle)
-            if(j===1) {
-              add(cube,mats.concrete,ivory,x,3*floor-.45,z,.34,6*floor+.9,.34)
-              obstacle(x,z,.34,.34)
-            }
-          }
-        }
-      }
-    }
     if (id === 'teach3') {
       // 01:34. Recess the switchbacks behind the open colonnade along the west wing.
       const front=-3.58, back=-5.88, z0=-44.4, bay=5.1

@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { buildings, mapToWorld, rectToWorld } from '../data/campus'
-import { SENIOR_Y } from '../data/terrain'
+import {galleryBuilder} from './gallery'
+import { SENIOR_Y, LINK_STEPS } from '../data/terrain'
 import { boxGeometryWorldUV } from './geometry'
 import { createGlazing, facadeMaterials, finishWall } from './facadeMaterials'
 import type { Materials } from './materials'
@@ -274,6 +275,99 @@ export function buildTeachingCourt(root:THREE.Group,m:Materials,colliders:THREE.
           if(!k) box(tile,len/2-1.22,y-.19,-3.34,2.44,.38,3.3)
         }
       }
+      // The court canopy leaves the building squarely. Turn under the south gallery.
+      const linkX=(py:number)=>py>=960?341:388+(935-py)*.334
+      const ally=m.steelLight
+      const vault=galleryBuilder(group,ally,(mat,a,b,t)=>{
+        const delta=b.clone().sub(a)
+        const rotation=new THREE.Quaternion().setFromUnitVectors(up,delta.clone().normalize())
+        const matrix=new THREE.Matrix4().compose(a.clone().lerp(b,.5),rotation,new THREE.Vector3(t,delta.length(),t))
+        if(!batches.has(mat)) batches.set(mat,{matrices:[],colors:[]})
+        batches.get(mat)!.matrices.push(matrix)
+      })
+      for(const [start,end,bays,lift] of [[1070,960,22,0],[950,935,4,0],[930,840,18,LINK_STEPS.count*LINK_STEPS.rise]]){
+        const p=mapToWorld(linkX(start),start),q=mapToWorld(linkX(end),end)
+        const length=Math.hypot(q.x-p.x,q.z-p.z)
+        frame(p.x,p.z,Math.atan2(p.x-q.x,p.z-q.z))
+        vault((u,v,h)=>at(v,lift+2.68+h,-u),length,3.32,bays)
+        const paving=new THREE.Mesh(boxGeometryWorldUV(3.48,.046,length,2.25),m.pavers)
+        paving.position.copy(at(0,lift+.035,-length/2))
+        paving.rotation.y=yaw
+        paving.receiveShadow=true
+        group.add(paving)
+        for(const side of [-1,1]){
+          box(steel,side*1.53,lift+.067,-length/2,.095,.018,length)
+          for(let i=0;i<=bays;i+=2){
+            const x=side*1.58,z=-length*i/bays+(end===935 && i===bays ? .75 : 0)-(start===930 && i===0 ? .75 : 0)
+            box(ally,x,lift+1.36,z,.094,2.72,.094)
+            box(ally,x,lift+.21,z,.16,.39,.16)
+            box(m.gateRed,x,lift+.67,z,.101,.12,.101)
+            block(x,z,.15,.15)
+          }
+        }
+        for(let i=2;i<bays;i+=6){
+          const z=-length*i/bays
+          box(bulletin,0,lift+2.84,z,2.18,.41,.04)
+          const motto=i%4?'书山有路勤为径':'学海无涯苦作舟'
+          sign(motto,0,lift+2.84,z+.025,1.88,.29,'#eaf8fe')
+        }
+      }
+      const steps=mapToWorld(388,935)
+      frame(steps.x,steps.z)
+      for(let i=0;i<LINK_STEPS.count;i++){
+        const h=(i+1)*LINK_STEPS.rise
+        box(m.stone,0,h/2,-(i+.5)*.34,6.12,h,.34)
+        box(m.slabConcrete,0,h-.015,-i*.34,.01+6.12,.032,.048)
+      }
+      const entry=mapToWorld(361,955)
+      frame(entry.x,entry.z)
+      box(m.pavers,.4,.03,0,17,.06,3.4)
+      box(m.gateRed,0,3.17,-1.1,20.8,.08,.08)
+      for(const x of [-7,-3,1,5,8]) box(m.lampGlow,x,3.29,0,.55,.07,.55)
+      for(let l=1;l<=6;l++){
+        const y=l*storey
+        box(tile,0,y-.2,0,21.08,.4,3.4)
+        for(const side of [-1,1]){
+          rail(0,y,1.59*side,21.08,true)
+          if(side>0 && l<6) for(const x of [-5.7,-4.48,4.51,5.73]){
+            box(m.slabConcrete,x,y+.08,1.98,.92,.66,.65)
+            box(steel,x,y+.08,2.319,.84,.56,.035)
+            for(let k=-4;k<=4;k++) box(m.windowFrameLight,x,y+.08+k*.062,2.35,.84,.023,.023)
+            for(const s of [-1,1]) box(steel,x+s*.34,y-.29,1.98,.06,.06,.77)
+          }
+          for(const x of [-10.3,-3.1,3.4,10.3]){
+            box(tile,x,y-storey/2,side*1.47,.41,storey,.41)
+            if(l===1) block(x,side*1.47,.41,.41)
+          }
+        }
+      }
+      // The far end of the stage looks onto the west gable: four dark window bands,
+      // an extra clerestory at the top and a recessed ground-floor notice board.
+      const gable=mapToWorld(389.25,975)
+      frame(gable.x,gable.z,-Math.PI/2)
+      box(tile,0,9.08,-.5,17,18.16,1)
+      block(0,-.5,17,1)
+      for(let l=1;l<=4;l++){
+        const y=1.61+l*3.57
+        box(m.recess,-2.46,y,0,7.54,1.88,.09)
+        for(let k=0;k<8;k++){
+          const u=-5.72+k*.93
+          box(glass,u,y,.06,.87,1.73,.01)
+          box(steel,u,y+.32,.08,.93,.055,.05)
+          if(l===4&&k<5){
+            box(m.recess,u,y+1.31,.01,.94,.87,.08)
+            box(glass,u,y+1.31,.064,.87,.8,.01)
+          }
+        }
+        box(m.slabConcrete,-2.46,y-.97,.08,7.63,.085,.28)
+      }
+      box(bulletin,-2,1.72,.06,8.6,1.72,.09)
+      for(let k=-2;k<=2;k++) box(m.slabConcrete,-2+k*1.65,1.64,.12,1.55,1.37,.055)
+      box(steel,-2,2.73,.45,9.2,.13,1.03)
+      for(const px of [-5.6,1.6,6.3]) {
+        box(m.stone,px,.18,1.2,1.45,.36,1.42)
+        box(m.hedge,px,.43,1.2,1.26,.31,1.24)
+      }
       // 西南角为局部原点，x 向东，n 向北。短梯在半层平台换向。
       const corner=mapToWorld(148,1070)
       function local(x=0,n=0,a=0) { frame(corner.x+x,corner.z-n,a) }
@@ -379,12 +473,30 @@ export function buildTeachingCourt(root:THREE.Group,m:Materials,colliders:THREE.
       pier(1.72,10.28,4*f)
       pier(1.72,1.72,4.5*f)
       // 小舞台靠一期南立面，西侧短梯与广场相接。
-      const stage=rectToWorld({x:251,y:961.5,w:27,h:10})
+      const stage=rectToWorld({x:295,y:960,w:35,h:12})
       frame(stage.cx,stage.cz)
       box(m.stone,0,.39,0,stage.w,.78,stage.d)
-      box(m.blackGranite,0,.823,0,stage.w+.12,.086,stage.d+.1)
-      box(tile,0,2.39,-stage.d/2+.96,stage.w,3.13,.28)
-      sign('东莞实验中学',0,2.48,-stage.d/2+1.14,6.9,1.47,'#ffe8a2','#a43632')
+      box(m.stone,0,.823,0,stage.w+.12,.086,stage.d+.1)
+      box(tile,0,11.51,-stage.d/2-1.27,stage.w,23.02,2.6)
+      for(let j=1;j<6;j++){
+        const y=j*storey+1.66
+        box(m.recess,4.94,y,-1.956,.93,2.18,.1)
+        for(let k=-3;k<=3;k++) box(steel,4.94,y+k*.26,-1.89,.92,.045,.055)
+      }
+      box(m.slabConcrete,-5.6,11.5,-1.9,.13,23,.13)
+      box(m.recess,-4.55,2.01,-1.91,1.23,2.29,.11)
+      box(door,-4.55,2.01,-1.83,1.12,2.19,.07)
+      // Red-and-white photo display above the stage, with a grid of framed class pictures.
+      box(steel,.38,2.94,-1.9,7.13,2.99,.12)
+      box(m.slabConcrete,.38,2.94,-1.816,7,2.88,.06)
+      sign('奋斗的青春',-1.53,3.67,-1.77,3.1,1.32,'#fff7db','#a6353d')
+      sign('坚持',-1.52,2.18,-1.77,1.6,.88,'#a43632')
+      for(let i=0;i<5;i++) for(let j=0;j<4;j++){
+        const x=.48+i*.71, y=1.91+j*.62
+        box(bulletin,x,y,-1.768,.64,.52,.03)
+        box(m.windowFrameLight,x,y+.115,-1.74,.59,.19,.02)
+        for(let k=-2;k<=2;k++) box((k+i+j)%3?steel:m.gateRed,x+k*.11,y-.06,-1.73,.085,.14,.018)
+      }
       block(0,0,stage.w,stage.d,.86)
       for(let i=0;i<5;i++) {
         const x=-stage.w/2-(i+.5)*.32
@@ -407,4 +519,3 @@ export function buildTeachingCourt(root:THREE.Group,m:Materials,colliders:THREE.
     }
   }
 }
-

@@ -51,7 +51,7 @@ try {
     }
     const cross=walk(258,1045,Math.PI/2,395)
     const slope=walk(445,1036,Math.PI/2,535)
-    if(cross[0]>175 || slope[0]>350 || [cross,slope].some(p=>Math.abs(p[2]-2.6)>.05))
+    if(cross[0]>175 || slope[0]>350 || [cross,slope].some(p=>Math.abs(p[2]-8.84)>.05))
       throw Error('Blocked courtyard or approach: '+JSON.stringify({cross,slope}))
     return {cross,slope}
   }))
@@ -63,8 +63,10 @@ try {
     ['inner',[204,2.6,1024],[157,10.6,1063],64],
     ['gallery',[167,8,1044],[211,10,1046],72],
     ['above',[231,89,1032],[231,0,1031],47],
-    ['stage',[300,2.6,1012],[260,3,960],42],
+    ['stage',[296,2.6,982],[356,5.66,958],42],
   ]) {
+    pos[1]+=6.24
+    target[1]+=6.24
     const url = await page.evaluate(({pos,target,fov}) => {
       const e = window.__campusExperience
       const c = e.camera.clone()
@@ -85,7 +87,3 @@ try {
   await browser.close()
   await server.close()
 }
-
-
-
-

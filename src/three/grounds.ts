@@ -26,7 +26,7 @@ import {
 
   CENTRAL_PODIUM_SPECS,
   LIBRARY_ENTRY, LIBRARY_TERRACE,
-  scienceBank, scienceSection, SCIENCE_STEPS,
+  scienceBank, scienceSection, LINK_STEPS, SCIENCE_STEPS,
   SCIENCE_TERRACE_PX,
   SCIENCE_TERRACE_STAIRS_PX,
   SCIENCE_TERRACE_Y,
@@ -149,7 +149,7 @@ function addTeach1Foundation(group: THREE.Group, materials: Materials): void {
   const x1 = mapToWorld(stairs.x1, stairs.y0).x
   const zBottom = mapToWorld(stairs.x0, stairs.y0).z
   const zTop = mapToWorld(stairs.x0, stairs.y1).z
-  const steps = 6
+  const steps = Math.round(TEACH1_PODIUM_Y/.14)
   const run = (zTop - zBottom) / steps
   const rise = TEACH1_PODIUM_Y / steps
   for (let i = 0; i < steps; i++) {
@@ -207,8 +207,10 @@ function addScienceTerrace(group: THREE.Group, materials: Materials): void {
   // 东缘台阶南北两侧不设挡墙：由弧形草坡从台地顶面平顺弯下（对应手绘「两边弯弯的是坡」）
   const walls = [
     [rect.minX - wallT, rect.maxX + wallT, rect.minZ - wallT, rect.minZ],
-    [rect.minX - wallT, rect.minX, rect.minZ, rect.maxZ],
-    [rect.minX - wallT, rect.maxX + wallT, rect.maxZ, rect.maxZ + wallT],
+    [rect.minX - wallT, rect.minX, rect.minZ, mapToWorld(0,815).z],
+    [rect.minX - wallT, rect.minX, mapToWorld(0,830).z, rect.maxZ],
+    [rect.minX - wallT, mapToWorld(379,0).x, rect.maxZ, rect.maxZ + wallT],
+    [mapToWorld(397,0).x,rect.maxX+wallT,rect.maxZ,rect.maxZ+wallT],
   ] as Array<[number, number, number, number]>
   addGroundPlane(group, rect.w, rect.d, rect.cx, rect.cz, y, materials.pavers, 2.4)
   for (const [x0, x1, z0, z1] of walls) {
@@ -222,6 +224,11 @@ function addScienceTerrace(group: THREE.Group, materials: Materials): void {
       z0 === z1 ? z0 : z1 - 0.03,
       y,
     )
+  }
+  for(let i=0;i<LINK_STEPS.count;i++){
+    addSolidBox(group,mapToWorld(281+i,0).x,mapToWorld(282+i,0).x,
+      mapToWorld(0,815).z,mapToWorld(0,830).z,TEACH1_PODIUM_Y,
+      TEACH1_PODIUM_Y+(i+1)*LINK_STEPS.rise,materials.slabConcrete)
   }
   // 四段各 14 级，中间三处平台。
   const sx0 = mapToWorld(SCIENCE_TERRACE_STAIRS_PX.x0, SCIENCE_TERRACE_STAIRS_PX.y0).x
@@ -350,7 +357,7 @@ function addScienceTerraceGarden(group: THREE.Group, colliders: THREE.Box3[], ma
   const baseY = SCIENCE_TERRACE_Y
   const beds = [
     { x: 410, y: 746, w: 26, h: 30 },
-    { x: 410, y: 864, w: 26, h: 40 },
+    { x: 418, y: 864, w: 18, h: 40 },
   ]
   for (const bed of beds) {
     const r = rectToWorld(bed)
@@ -782,10 +789,12 @@ function addBasketballArea(
       addBasketballHoop(group, colliders, halfX, cz + halfSize / 2 - 1.5, -1, baseY)
     }
   } else {
-    // 两个半场（上下排列）
+    // 图书馆旁一片全场和一片半场，纵向相接。
     const halfSize = 15
-    const gap = 3
-    const centers = [rect.cz - (halfSize + gap) / 2, rect.cz + (halfSize + gap) / 2]
+    const center = rect.minZ+15
+    addGroundPlane(group,15,28,rect.cx,center,baseY+.032,materials.basketball)
+    for(const s of [-1,1] as const) addBasketballHoop(group,colliders,rect.cx,center-s*12.5,s,baseY)
+    const centers = [rect.maxZ-8]
     for (const cz of centers) {
       const court = new THREE.Mesh(new THREE.PlaneGeometry(halfSize, halfSize), materials.basketballHalf)
       court.rotation.x = -Math.PI / 2
@@ -999,7 +1008,7 @@ export function buildGrounds(root: THREE.Group, colliders: THREE.Box3[], materia
   addPaths(group, materials)
   buildTrackComplex(group, colliders, materials)
   addBasketballArea(group, materials, basketballArea, true, LIBRARY_TERRACE, colliders)
-  addBasketballArea(group, materials, smallCourtsArea, false, 0, colliders)
+  addBasketballArea(group, materials, smallCourtsArea, false, LIBRARY_TERRACE, colliders)
 
   addTennisCourt(group, materials)
   addPond(group, colliders, materials)

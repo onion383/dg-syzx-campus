@@ -22,10 +22,10 @@ import {
   SCIENCE_TERRACE_PX,
   SCIENCE_TERRACE_Y,
   SCIENCE_TERRACE_STAIRS_PX,
-  TEACH1_STAIRS_PX,
+  TEACH1_STAIRS_PX, TEACH1_PODIUM_Y,
   SENIOR_Y,
   SENIOR_RAMP,
-  courtGround,
+  westRoadY, courtGround,
 } from '../data/terrain'
 
 interface TreeSpec {
@@ -82,7 +82,7 @@ function createBroadleafForest(group: THREE.Group, colliders: THREE.Box3[], mate
   for (const cy of [787.5, 855]) {
     for (const dx of [-13, 13]) {
       for (const dy of [-11, 11]) {
-        addTree(250 + dx, cy + dy, 2.15 + rng() * 0.25, 1.25 + rng() * 0.25)
+        trees.push({px:250+dx,py:cy+dy,base:TEACH1_PODIUM_Y,trunkHeight:2.5+rng()*.4,canopyRadius:1.48+rng()*.4})
       }
     }
   }
@@ -179,11 +179,15 @@ function createBroadleafForest(group: THREE.Group, colliders: THREE.Box3[], mate
   // Replace random trees only inside the new raised courtyard and its access path.
   for (let i = trees.length - 1; i >= 0; i--) {
     const { px, py } = trees[i]
+    if(px>=105 && px<217 && py>505 && py<874){ trees.splice(i,1); continue }
     if((px>=140 && px<=445 && py>=183 && py<=510) ||
       (px>=636 && px<=675 && py>=237 && py<=412)) trees.splice(i,1)
     if ((px > 105 && px < 450 && py > 956 && py < 1136) || (px>105 && px<151 && py>870 && py<=956) || (px>405 && px<490 && Math.abs(py-820)<110)) trees.splice(i, 1)
   }
-  for (const px of [250, 277, 304, 331]) {
+  for(const [a,b,x] of [[512,640,168],[515,640,203],[651,730,142],[655,730,168],[740,874,109]])
+    for(let py=a;py<b;py+=17) trees.push({px:x,py,base:westRoadY(py),trunkHeight:3.5,canopyRadius:2.75})
+  for(const py of [958.53,979.71,993.53]) trees.push({px:385.72,py,base:SENIOR_Y,trunkHeight:2.9,canopyRadius:1.8})
+  for (const px of [250, 277, 304, 320]) {
     trees.push({
       px,
       py: 1058,
@@ -263,6 +267,10 @@ function createBroadleafForest(group: THREE.Group, colliders: THREE.Box3[], mate
   for(let i=0;i<16;i++) addTree(421+Math.sin(i),208+i*16,4.1+.25*Math.cos(i),3.4+.38*Math.sin(i))
   for(const px of [185,238,291,331]) addTree(px,460,3.75,3.22)
   for(let i=0;i<12;i++) addTree(146,216+i*19,4.3,3.5)
+  for(let i=trees.length-1;i>=0;i--){
+    const {px,py}=trees[i]
+    if(px>141&&px<178&&py>723&&py<932) trees.splice(i,1)
+  }
   const shades = new THREE.InstancedMesh(
     new THREE.PlaneGeometry().rotateX(-Math.PI / 2),
     materials.contactShadow,
@@ -465,6 +473,9 @@ function createPalms(group: THREE.Group, colliders: THREE.Box3[], materials: Mat
     ]),
     [432,799,3.6],[439,796,3.1],[447,792,3.55],
     [432,841,3.2],[439,844,3.65],[447,848,3.05],
+    [237,786,5.3],[263,790,6.1],[237,854,5.4],[263,856,6.2],
+    [169,808,12.6],[169,816,10.9],[169,843,11.8],[169,852,13.5],
+    [443,371,15.5],[443,398,16.4],
   ]
   const rng = mulberry32(9981)
   const trunkGeo = new THREE.CylinderGeometry(0.16, 0.3, 1, 8)
@@ -479,7 +490,7 @@ function createPalms(group: THREE.Group, colliders: THREE.Box3[], materials: Mat
   let leafIndex = 0
   palmPx.forEach(([px, py, height], index) => {
     const world = mapToWorld(px, py)
-    const base = px < 450 ? scienceBank(px,Math.abs(py-820)) : 0
+    const base = (px===237||px===263||px===169) ? TEACH1_PODIUM_Y : px >= 405 && px < 450 && py>700 ? scienceBank(px,Math.abs(py-820)) : 0
     dummy.position.set(world.x, base + height / 2, world.z)
     dummy.rotation.set(0, rng() * 6, 0.025)
     dummy.scale.set(1, height, 1)
@@ -492,7 +503,7 @@ function createPalms(group: THREE.Group, colliders: THREE.Box3[], materials: Mat
       dummy.position.set(world.x, crownY, world.z)
       dummy.rotation.set(0, angle, 0)
       dummy.scale.set(0.95 + rng() * 0.35, 1, 1.1)
-      if(base) dummy.scale.multiplyScalar(.62)
+      if(base || (px===443 && py<450)) dummy.scale.multiplyScalar(.62)
       dummy.updateMatrix()
       // 给叶片一点竖直倾斜（绕局部 Z 轴）
       const tiltMatrix = new THREE.Matrix4().makeRotationZ(tilt)

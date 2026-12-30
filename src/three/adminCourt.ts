@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { MAP,mapToWorld } from '../data/campus'
-import { courtGround,courtPads,courtRamps,courtRampY,courtSteps,LIBRARY_TERRACE as top } from '../data/terrain'
+import { westRoadY,courtGround,courtPads,courtRamps,courtRampY,courtSteps,LIBRARY_TERRACE as top } from '../data/terrain'
 import { boxGeometryWorldUV } from './geometry'
 import { galleryBuilder } from './gallery'
 import type { Materials } from './materials'
@@ -37,7 +37,8 @@ export function buildCourt(root:THREE.Group,m:Materials,colliders:THREE.Box3[]){
   function slab(mat:THREE.Material,x0:number,x1:number,y0:number,y1:number,
     height:(x:number,y:number)=>number,base=-.09){
     const w=(x1-x0)*unit,d=(y1-y0)*unit
-    const geo=boxGeometryWorldUV(w,top-base,d,2.12)
+    const thickness=Math.max(height(x0,y0),height(x1,y1))-base
+    const geo=boxGeometryWorldUV(w,thickness,d,2.12)
     const pos=geo.getAttribute('position')
     const p=point(x0,y0,0)
     for(let i=0;i<pos.count;i++){
@@ -52,6 +53,91 @@ export function buildCourt(root:THREE.Group,m:Materials,colliders:THREE.Box3[]){
   paving.color.setHex(0xcac9c4)
   paving.roughness=.79
   for(const [a,b,c,d] of courtPads) slab(c<505?m.concrete:paving,a,b,c,d,()=>top)
+  // 西侧球场与教学区之间的林荫坡道。铺装、压顶、排水沟共用路面标高。
+  const high=westRoadY(730)
+  slab(m.concrete,105,179,645,730,(_,y)=>westRoadY(y))
+  slab(m.concrete,105,150,730,874,()=>high)
+  slab(m.concrete,179,217,645,685,(_,y)=>westRoadY(y))
+  slab(m.concrete,179,180,685,730,(_,y)=>westRoadY(y))
+  slab(m.pavers,147.5,162.5,645,730,(_,y)=>westRoadY(y)+.05)
+  for(const [a,b] of [[505,645],[645,730],[730,874]]){
+    slab(m.tile,105,106,a,b,(_,y)=>westRoadY(y)+1.34)
+    rail(point(106,a,westRoadY(a)),point(106,b,westRoadY(b)))
+    for(const x of a===505?[168,203]:a===645?[142,168]:[109]){
+      slab(m.grass,x-2,x+2,a,b,(_,y)=>westRoadY(y)+.12)
+      slab(m.hedge,x-1.7,x+1.7,a,b,(_,y)=>westRoadY(y)+.57)
+      slab(m.tile,x+2,x+2.75,a,b,(_,y)=>westRoadY(y)+.36)
+    }
+  }
+  for(const x of [147.2,162.8]){
+    slab(m.tile,x-.35,x+.35,645,730,(_,y)=>westRoadY(y)+.19)
+    slab(m.stone,x-.43,x+.43,645,730,(_,y)=>westRoadY(y)+.23)
+  }
+  for(let y=646;y<729;y+=.45)
+    rod(steel,point(161.6,y,westRoadY(y)+.065),point(162.4,y,westRoadY(y)+.065),.043)
+  const paint=new THREE.MeshStandardMaterial({color:0xeae9d3})
+  const green=new THREE.MeshStandardMaterial({color:0x387c60,roughness:.94})
+  slab(green,114,145,766,868,()=>high+.03,high)
+  for(const cy of [792,842]){
+    const line=(x:number,y:number,u:number,v:number)=>
+      rod(paint,point(x,y,high+.04),point(u,v,high+.04),.044)
+    for(const s of [-1,1]){
+      for(const x of [129.5+s*9,129.5+s*7.65]) line(x,cy-19.7,x,cy+19.7)
+      for(const y of [cy+s*19.7,cy+s*17.45,cy+s*5.82]) line(120.5,y,138.5,y)
+      line(129.5,cy+s*5.82,129.5,cy+s*19.7)
+      const x=129.5+s*9.1
+      rod(steel,point(x,cy,high),point(x,cy,high+1.58),.068)
+    }
+    for(let i=0;i<12;i++)
+      rod(i===11?paint:steel,point(120.4,cy,high+.92+i*.06),point(138.6,cy,high+.92+i*.06),.021)
+    colliders.push(new THREE.Box3(point(120.4,cy-.12,high),point(138.6,cy+.12,high+1.6)))
+  }
+  // 临体育馆的高台边缘。从球场向东依次是树带、廊下铺装、栏杆和挡墙。
+  slab(m.grass,416,426.5,202,451,()=>top+.055,top)
+  slab(paving,426.5,439.95,185,470,()=>top+.025,top)
+  slab(m.stone,439.97,440.35,108,470,()=>top-.19,-.03)
+  slab(m.tile,439.65,440.5,108,470,()=>top+.15,top-.21)
+  slab(m.stone,383,440.35,470,470.28,()=>top-.19,-.03)
+  slab(m.tile,383,440.5,469.82,470.4,()=>top+.15,top-.21)
+  for(const y of [232,296,360,424]) slab(paving,416,426.5,y-3,y+3,()=>top+.06,top)
+  for(let y=109;y<470;y+=1.1) rod(steel,point(440,y,top+.14),point(440,y,top+1.03),.026)
+
+  // 绿底运动器材区，三组共用立柱的高低单杠和一列横梯。
+  const rubber=new THREE.MeshStandardMaterial({color:0x318f80,roughness:.94})
+  const blue=new THREE.MeshStandardMaterial({color:0x17499c,roughness:.46})
+  const cream=new THREE.MeshStandardMaterial({color:0xe4d79d,roughness:.44})
+  slab(m.courtSurround,165,344,446,476,()=>top+.024,top)
+  for(const x of [167,226,285]) slab(rubber,x,x+57,448,474,()=>top+.036,top+.024)
+  for(const x of [185,238,291,331]){
+    const p=point(x,460,top+.06)
+    const bed=new THREE.Mesh(new THREE.CylinderGeometry(1.12,1.18,.14,24),m.grass)
+    bed.position.copy(p)
+    const curb=new THREE.Mesh(new THREE.TorusGeometry(1.14,.085,8,32),m.slabConcrete)
+    curb.rotation.x=Math.PI/2
+    curb.position.copy(p).y+=.095
+    group.add(bed,curb)
+  }
+  function post(x:number,y:number,h:number){
+    const a=point(x,y,top+.036),b=point(x,y,top+h)
+    rod(blue,a,b,.089)
+    rod(cream,b,b.clone().addScaledVector(up,.069),.099)
+    colliders.push(new THREE.Box3().setFromPoints([a,b]).expandByScalar(.053))
+  }
+  for(const x of [195,249,301]){
+    for(const y of [454,467]) for(let j=0;j<5;j++){
+      if(x===249 && y===454 && j>0) continue
+      const u=x+j*5.2,h=2.48-j*.17
+      post(u,y,h)
+      if(j) rod(cream,point(u-5.2,y,top+h-.08),point(u,y,top+h-.08),.054)
+    }
+    for(let j=0;j<6;j++) rod(blue,point(x,454,top+.38+j*.34),point(x,457,top+.38+j*.34),.05)
+    post(x,457,2.48)
+    if(x===249){
+      for(const y of [454,457]) rod(blue,point(x,y,top+2.36),point(x+20.8,y,top+2.36),.077)
+      for(let j=1;j<=20;j++) rod(cream,point(x+j,454,top+2.36),point(x+j,457,top+2.36),.04)
+      for(const y of [454,457]) post(x+20.8,y,2.44)
+    }
+  }
   for(let x=344;x<386;x+=10) rod(joints,point(x,540,top-.014),point(x,650,top-.014),.041)
   for(let y=540;y<=650;y+=10) rod(joints,point(337,y,top-.014),point(386,y,top-.014),.041)
   for(const r of courtRamps){
@@ -112,7 +198,7 @@ export function buildCourt(root:THREE.Group,m:Materials,colliders:THREE.Box3[]){
   cover(354.5,505,354.5,470,top,top,10)
   cover(349.2,464.5,433,464.5,top,top,22)
   cover(433,464.5,433,189,top,top,68)
-  cover(433,189,413,189,top,top,6)
+  cover(433,189,400,189,top,top,8)
   for(const [mat,list] of slabs){
     const mesh=new THREE.Mesh(mergeGeometries(list),mat)
     mesh.castShadow=mesh.receiveShadow=true

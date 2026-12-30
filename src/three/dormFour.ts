@@ -51,7 +51,7 @@ export function buildDormFour(root:THREE.Group,m:Materials,colliders:THREE.Box3[
     mesh.position.set(x,y,z)
     g.add(mesh)
   }
-  const span=w-10, bay=span/18
+  const span=w-10, bay=span/16
   box(tile,0,h/2,-(d+2.95)/2,w,h,d-2.95)
   solid(0,-(d+2.95)/2,w,d-2.95)
   box(m.slabConcrete,0,.024,.72,w,.048,7.5)
@@ -59,14 +59,14 @@ export function buildDormFour(root:THREE.Group,m:Materials,colliders:THREE.Box3[
     const y=j*pitch
     box(tile,0,y+pitch-.135,-1.36,w,.27,3.2)
     box(trim,0,y+pitch-.16,.265,w+.12,.32,.13)
-    box(tile,0,y+pitch+.57,.035,w,1.16,.36)
-    box(m.slabConcrete,0,y+pitch+1.16,.035,w,.055,.41)
+    box(tile,0,y+pitch+.61,.035,w,1.24,.36)
+    box(m.slabConcrete,0,y+pitch+1.24,.035,w,.055,.41)
     if(j<4){
-      box(rail,0,y+pitch+1.29,.04,w,.038,.043)
-      for(let k=0;k<=72;k++) box(rail,w*(k/72-.5),y+pitch+1.22,.04,.032,.16,.03)
+      box(rail,0,y+pitch+1.38,.04,w,.038,.043)
+      for(let k=0;k<=72;k++) box(rail,w*(k/72-.5),y+pitch+1.31,.04,.032,.16,.03)
     }
-    for(let k=0;k<18;k++){
-      const x=(k-8.5)*bay
+    for(let k=0;k<16;k++){
+      const x=(k-7.5)*bay
       for(const s of [-1,1]) windowAt(x+s*1.34,y+1.72,-2.925,1.04,1)
       windowAt(x,y+1.72,-d-.025,2.82,-1)
       box(m.windowFrameLight,x,y+1.31,-2.89,1.13,2.62,.16)
@@ -87,7 +87,11 @@ export function buildDormFour(root:THREE.Group,m:Materials,colliders:THREE.Box3[
     box(tile,s*(w/2-.14),h/2,-1.48,.28,h,2.95)
     solid(s*(w/2-.14),-1.48,.28,2.95)
     box(tile,x,h+1.79,-3.88,5.04,3.58,7.46)
-    for(let j=0;j<5;j++) box(tile,x,yAt(j),-1.47,.21,.24,2.97)
+    for(let j=0;j<5;j++){
+      box(tile,x,(j+1)*pitch-.39,-1.47,.21,.24,2.97)
+      box(shadow,x,j*pitch+1.6,-2.92,3.56,3.2,.1)
+      for(let k=0;k<10;k++) box(m.steelLight,x,j*pitch+.18*k,-2.85,3.5,.04,.03)
+    }
     const disk=new THREE.Mesh(new THREE.CircleGeometry(.77,36),shadow)
     const rim=new THREE.Mesh(new THREE.TorusGeometry(.78,.073,8,36),m.steelLight)
     disk.position.set(x,h+2.03,-.12)
@@ -100,7 +104,8 @@ export function buildDormFour(root:THREE.Group,m:Materials,colliders:THREE.Box3[
     box(tile,s*(w/2-.15),h+.5,-d/2,.3,1.05,d)
     box(rail,s*span/2,h/2,-2.55,.105,h,.11)
   }
-  function yAt(j:number){return (j+1)*pitch-.39}
+  box(rail,7.5,h/2+.62,.34,.11,h+1.24,.12)
+  for(let j=1;j<=5;j++) box(m.steelLight,7.5,j*pitch+.4,.36,.19,.08,.17)
   box(m.roof,0,h+.02,-d/2,w-.44,.08,d-.6)
   box(tile,0,h+.5,-d+.14,w,1.05,.28)
   for(const x of [-16,0,16]){
@@ -111,11 +116,11 @@ export function buildDormFour(root:THREE.Group,m:Materials,colliders:THREE.Box3[
     }
   }
   for(const [i,ch] of Array.from(def.signs![0].text).entries())
-    textSign(ch,(i-3)*2.25,4*pitch+.55,.27,1.44,1.44,'#ad853b')
-  textSign('为每一个学生的终身发展夯实基础',13,pitch+.54,.28,25,1.21,'#1174ae','#e0efb7')
+    textSign(ch,(i-3)*2.12,4*pitch+.63,.27,1.56,1.56,'#907032')
+  textSign('为每一个学生的终身发展夯实基础',13,pitch+.54,.48,23,1.36,'#1174ae','#e0efb7')
   // 首层外侧白色弧形矮墙与金属栅栏，中间及两端留通道。
-  for(let i=-8;i<8;i++){
-    const x=(i+.5)*5
+  for(let i=-7;i<=7;i++){
+    const x=i*5
     if(i===0) continue
     solid(x,4.05,5,.27)
     for(let k=0;k<24;k++){

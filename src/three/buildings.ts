@@ -844,18 +844,27 @@ export function buildBuildings(
 
   for (const def of buildings) {
     if (BLENDER_BUILDING_IDS.has(def.id)) {
+      if(def.id==='teacherOffice') continue
       // 老宿舍需保留中间楼梯间和两翼走道，由 oldDorm 按墙段创建碰撞。
       if (/^dorm[1234]$/.test(def.id) || ['admin','canteen1','teach2','teach3'].includes(def.id)) continue
       // 这些建筑的视觉外观由 Blender 导出的 GLB 提供。
       // 这里只保留碰撞盒与地面接触阴影，避免出现两份重叠的模型。
       for (const volume of def.volumes) {
         const rect = rectToWorld(volume.rect)
+        if(def.id==="teach1" && volume.rect.y>=815) continue
+        if(def.id==='science'){
+          for(const [z0,z1] of [[rect.minZ,mapToWorld(0,815).z],[mapToWorld(0,830).z,rect.maxZ]])
+            colliders.push(new THREE.Box3(new THREE.Vector3(rect.minX,SCIENCE_TERRACE_Y,z0),
+              new THREE.Vector3(rect.maxX,SCIENCE_TERRACE_Y+volume.height,z1)))
+          continue
+        }
         // 主楼门廊后的楼梯间留空，三面墙分别参与碰撞。
         if (def.id==='bigsteps') {
           const back=rect.cx+SCIENCE_LOBBY.rear
           const w=SCIENCE_LOBBY.halfWidth
           for(const [x0,x1,z0,z1] of [
-            [rect.minX,back,rect.minZ,rect.maxZ],
+            [rect.minX,back,rect.minZ,rect.cz],
+            [rect.minX,back,rect.cz+w,rect.maxZ],
             [back,rect.maxX,rect.minZ,rect.cz-w],
             [back,rect.maxX,rect.cz+w,rect.maxZ],
           ]) colliders.push(new THREE.Box3(new THREE.Vector3(x0,SCIENCE_TERRACE_Y,z0),

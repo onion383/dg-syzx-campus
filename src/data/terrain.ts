@@ -102,20 +102,23 @@ function trackGroundHeightAtWorld(x: number, z: number): number | null {
 
 
 /**
- * 高一教学楼（teach1）在照片 IMG_20260201_091331 里坐在约 1m 高的灰色石材基座上。
+ * 高三广场、一期和西翼共用高台，穿楼后再上五级到科学楼门厅。
  * 这里把 各体量的实际轮廓向外扩 0.4m 作为可走台地，并给北翼入口加外露台阶。
  */
-export const TEACH1_PODIUM_Y = 0.9
+export const SCIENCE_STEPS = { flights:4, perFlight:14, rise:.14, landing:.68 }
+export const SCIENCE_TERRACE_Y = SCIENCE_STEPS.flights*SCIENCE_STEPS.perFlight*SCIENCE_STEPS.rise
+export const LINK_STEPS={count:5,rise:.14}
+export const TEACH1_PODIUM_Y = SCIENCE_TERRACE_Y - LINK_STEPS.count*LINK_STEPS.rise
 // 从广场向西经医务室上坡。坡度根据照片估算，顶端接高一南翼的台地。
 export const SENIOR_Y = TEACH1_PODIUM_Y
 export const SENIOR_RAMP = { x: 382, y: 1029, w: 56, h: 14 }
-export const SENIOR_STAIRS = { x: 221, y: 1123, w: 21, h: 9 }
+export const SENIOR_STAIRS = { x: 221, y: 1123, w: 21, h: 38 }
 export const SENIOR_DECKS = [
   { x: 108, y: 874, w: 42, h: 86 },
   { x: 108, y: 960, w: 102, h: 110 },
-  { x: 210, y: 960, w: 140, h: 40 },
-  { x: 210, y: 1000, w: 145, h: 70 },
-  { x: 355, y: 1019, w: 27, h: 34 },
+  { x: 210, y: 960, w: 172, h: 40 },
+  { x: 210, y: 1000, w: 172, h: 70 },
+
   { x: 106, y: 1070, w: 251, h: 53 },
 ]
 
@@ -143,10 +146,13 @@ export const TEACH1_PODIUM_RECTS = (teach1?.volumes ?? []).map((v) => ({
   h: v.rect.h + TEACH1_PODIUM_MARGIN_PX * 2,
 }))
 
+// Both atria have level paving continuous with the classroom galleries.
+TEACH1_PODIUM_RECTS.push({x:214,y:760,w:72,h:55},{x:214,y:830,w:72,h:50})
+TEACH1_PODIUM_RECTS.push({x:150,y:730,w:64,h:230},{x:350,y:950,w:105,h:50},{x:286,y:930,w:152,h:20},{x:382,y:1000,w:73,h:17})
 const teach1Entrance = teach1?.entrance
 const teach1StairsTopY = (teach1Entrance?.py ?? 686) - TEACH1_PODIUM_MARGIN_PX
 const teach1StairsHalfWidth = ((teach1Entrance?.width ?? 5) + 0.8) / 2
-const teach1StairsRun = 2.6
+const teach1StairsRun = 12.75
 export const TEACH1_STAIRS_PX = {
   x0: (teach1Entrance?.px ?? 265) - teach1StairsHalfWidth / MAP.metersPerPixel,
   x1: (teach1Entrance?.px ?? 265) + teach1StairsHalfWidth / MAP.metersPerPixel,
@@ -159,8 +165,6 @@ export const TEACH1_STAIRS_PX = {
  * 照片 IMG_20260201_172915 里主楼入口在高台上，前方是大台阶；地图上教学区东侧也有一圈弧形台地/坡道。
  * 正面照分四段，每段 14 级由用户确认。级高、平台进深和车道走向按照片估算。
  */
-export const SCIENCE_STEPS = { flights:4, perFlight:14, rise:.14, landing:.68 }
-export const SCIENCE_TERRACE_Y = SCIENCE_STEPS.flights*SCIENCE_STEPS.perFlight*SCIENCE_STEPS.rise
 export const SCIENCE_TERRACE_PX = { x: 286, y: 730, w: 152, h: 200 }
 export const SCIENCE_TERRACE_STAIRS_PX = { x0: 438, x1: 486, y0: 808, y1: 832 }
 
@@ -198,10 +202,13 @@ export const ADMIN_BASE = .22
 export const ADMIN_FIRST_STOREY = 3.7
 // 体育馆侧为低地。后廊与图书馆前坪同高，暂按正面一层楼高估算。
 export const LIBRARY_TERRACE = ADMIN_BASE + ADMIN_FIRST_STOREY
+export function westRoadY(py:number){
+  return LIBRARY_TERRACE+(TEACH1_PODIUM_Y-LIBRARY_TERRACE)*Math.min(1,Math.max(0,(py-645)/85))
+}
 export const courtPads = [
   // 体育馆西边的平台经器材区接通图书馆。东边只抬高三号楼所在的地块。
   [140,440,108,470], [140,383,470,505], [640,790,237,376],
-  [217,360,505,670], [360,383,505,516], [360,383,530,540], [360,394,540,650],
+  [105,217,505,645], [217,360,505,670], [360,383,505,516], [360,383,530,540], [360,394,540,650],
 ] as const
 export const courtRamps = [
   {x0:360,x1:430,y0:516,y1:530,axis:'x'},
@@ -351,10 +358,13 @@ CENTRAL_PODIUM_SPECS.push({
 })
 
 export function groundHeightAtMap(px: number, py: number): number {
+  if(px>=105 && px<=179 && py>=645 && py<=874) return westRoadY(py)
+  if(px>=281 && px<=286 && py>=815 && py<=830) return SENIOR_Y+(px-281)*LINK_STEPS.rise
   if (py >= SENIOR_DECKS[0].y && px <= SENIOR_RAMP.x + SENIOR_RAMP.w) {
     const height = seniorHeight(px, py)
     if (height > 0) return height
   }
+  if(px>=379 && px<=397 && py>=930 && py<=935) return SENIOR_Y+(935-py)*LINK_STEPS.rise
   const trackX = (px - MAP.originPX) * MAP.metersPerPixel
   const trackZ = (py - MAP.originPY) * MAP.metersPerPixel
   const trackHeight = trackGroundHeightAtWorld(trackX, trackZ)
@@ -378,7 +388,7 @@ export function groundHeightAtMap(px: number, py: number): number {
   if(px>438 && px<=terraceStairs.x1 && lateral>12 && py>=730 && py<=930) return scienceBank(px,lateral)
   const localX=(px-377.5)*MAP.metersPerPixel
   const lobby=SCIENCE_LOBBY
-  if(localX>=lobby.rear && localX<=lobby.foot && lateral*MAP.metersPerPixel<lobby.halfWidth){
+  if(py<=820 && localX>=lobby.rear && localX<=lobby.foot && lateral*MAP.metersPerPixel<lobby.halfWidth){
     return SCIENCE_TERRACE_Y+lobby.rise*Math.min(1,(lobby.foot-localX)/lobby.run)
   }
   const terraceAbove = SCIENCE_TERRACE_PX
