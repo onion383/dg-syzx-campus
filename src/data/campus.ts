@@ -188,9 +188,12 @@ export const paths: PathDef[] = [
   { id: 'gateForecourt', rect: { x: 452, y: gateApproach.end - 4, w: 126, h: 84 }, surface: 'concrete', note: '东南门外小广场（黄色网格水泥地）' },
   { id: 'dropOffPlaza', rect: { x: 430, y: 476, w: 204, h: 92 }, surface: 'pavers', note: '学生下车/家长接送区' },
   { id: 'crossDrive', rect: { x: 100, y: 486, w: 706, h: 34 }, surface: 'asphalt', note: '体育馆南侧横向车道' },
+  { id: 'courtTurn', rect: { x: 306, y: 453, w: 98, h: 33 }, surface: 'asphalt', note: '绕过连廊支坡的横向通路' },
+  { id: 'adminLanding', rect: { x: 384, y: 520, w: 48, h: 20 }, surface: 'asphalt', note: '行政楼北梯下平台' },
   { id: 'westDrive', rect: { x: 106, y: 100, w: 34, h: 420 }, surface: 'asphalt', note: '西北门—篮球场西侧车道' },
   { id: 'northDrive', rect: { x: 612, y: 100, w: 42, h: 402 }, surface: 'asphalt', note: '北门—体育馆东侧车道' },
   { id: 'libraryWalk', rect: { x: 330, y: 520, w: 54, h: 160 }, surface: 'pavers', note: '图书馆与行政楼之间' },
+  { id: 'adminCourt', rect: { x: 432, y: 520, w: 54, h: 132 }, surface: 'asphalt', note: '行政楼前场' },
   { id: 'artForecourt', rect: { x: 336, y: 696, w: 150, h: 32 }, surface: 'pavers', note: '艺术楼南侧' },
   { id: 'eastWalk', rect: { x: 438, y: 696, w: 46, h: 464 }, surface: 'pavers', note: '教学区东侧人行道' },
   { id: 'westGardenWalk', rect: { x: 560, y: 932, w: 45, h: 228 }, surface: 'pavers', note: '地理园西侧' },
@@ -263,7 +266,7 @@ export const track = {
 }
 
 /** 西北篮球场区域（地图像素） */
-export const basketballArea = { x: 150, y: 195, w: 285, h: 255 }
+export const basketballArea = { x: 150, y: 201, w: 266, h: 245 }
 export const smallCourtsArea = { x: 145, y: 508, w: 72, h: 128 }
 
 /** 网球场（地图像素中心与尺寸） */

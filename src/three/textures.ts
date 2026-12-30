@@ -326,8 +326,8 @@ export function createBasketballCourtTexture(half: boolean): THREE.CanvasTexture
   const H = half ? 512 : 956
   const [canvas, c] = makeCanvas(W, H)
   const g = c.createLinearGradient(0, 0, W, H)
-  g.addColorStop(0, '#2f8253')
-  g.addColorStop(1, '#256c45')
+  g.addColorStop(0, half?'#549977':'#91a395')
+  g.addColorStop(1, half?'#387c61':'#76897f')
   c.fillStyle = g
   c.fillRect(0, 0, W, H)
   // 轻微色斑
@@ -338,8 +338,8 @@ export function createBasketballCourtTexture(half: boolean): THREE.CanvasTexture
     c.arc(rng() * W, rng() * H, randRange(rng, 10, 60), 0, Math.PI * 2)
     c.fill()
   }
-  c.strokeStyle = 'rgba(245,245,235,0.92)'
-  c.lineWidth = 5
+  c.strokeStyle = 'rgba(245,245,235,0.81)'
+  c.lineWidth = 3
   c.lineJoin = 'round'
   const inset = 20
   c.strokeRect(inset, inset, W - inset * 2, H - inset * 2)
@@ -351,6 +351,8 @@ export function createBasketballCourtTexture(half: boolean): THREE.CanvasTexture
     c.stroke()
     c.beginPath()
     c.arc(W / 2, H / 2, 58, 0, Math.PI * 2)
+    c.fillStyle='#b3645d'
+    c.fill()
     c.stroke()
   } else {
     // 半场：底线在下方，中线在上边
@@ -368,6 +370,8 @@ export function createBasketballCourtTexture(half: boolean): THREE.CanvasTexture
     const keyW = 150
     const keyH = 180
     const keyY = h.y
+    c.fillStyle='#b3645d'
+    c.fillRect(W / 2 - keyW / 2, h.dir === 1 ? keyY : keyY - keyH, keyW, keyH)
     c.strokeRect(W / 2 - keyW / 2, h.dir === 1 ? keyY : keyY - keyH, keyW, keyH)
     // 罚球圈
     c.beginPath()

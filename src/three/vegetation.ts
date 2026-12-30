@@ -16,7 +16,7 @@ import { mulberry32 } from './textures'
 import {
   fieldBounds,
   TRACK_DEPTH,
-  BASKETBALL_RAMP_PX,
+
   CENTRAL_PODIUM_SPECS,
   scienceBank,
   SCIENCE_TERRACE_PX,
@@ -25,6 +25,7 @@ import {
   TEACH1_STAIRS_PX,
   SENIOR_Y,
   SENIOR_RAMP,
+  courtGround,
 } from '../data/terrain'
 
 interface TreeSpec {
@@ -129,12 +130,7 @@ function createBroadleafForest(group: THREE.Group, colliders: THREE.Box3[], mate
     w: SCIENCE_TERRACE_STAIRS_PX.x1 - SCIENCE_TERRACE_STAIRS_PX.x0 + 4,
     h: SCIENCE_TERRACE_STAIRS_PX.y1 - SCIENCE_TERRACE_STAIRS_PX.y0 + 8,
   })
-  blocked.push({
-    x: BASKETBALL_RAMP_PX.x0 - 5,
-    y: BASKETBALL_RAMP_PX.y0 - 8,
-    w: BASKETBALL_RAMP_PX.x1 - BASKETBALL_RAMP_PX.x0 + 10,
-    h: BASKETBALL_RAMP_PX.y1 - BASKETBALL_RAMP_PX.y0 + 14,
-  })
+
   blocked.push({
     x: TEACH1_STAIRS_PX.x0 - 4,
     y: TEACH1_STAIRS_PX.y0 - 6,
@@ -183,6 +179,8 @@ function createBroadleafForest(group: THREE.Group, colliders: THREE.Box3[], mate
   // Replace random trees only inside the new raised courtyard and its access path.
   for (let i = trees.length - 1; i >= 0; i--) {
     const { px, py } = trees[i]
+    if((px>=140 && px<=445 && py>=183 && py<=510) ||
+      (px>=636 && px<=675 && py>=237 && py<=412)) trees.splice(i,1)
     if ((px > 105 && px < 450 && py > 956 && py < 1136) || (px>105 && px<151 && py>870 && py<=956) || (px>405 && px<490 && Math.abs(py-820)<110)) trees.splice(i, 1)
   }
   for (const px of [250, 277, 304, 331]) {
@@ -257,6 +255,14 @@ function createBroadleafForest(group: THREE.Group, colliders: THREE.Box3[], mate
   for (let py=boundary.fieldNorth+10; py<boundary.y1-5; py+=24) fieldTree(boundary.fieldEast-8,py)
   // 校门对街的树冠，从校内透过门洞可见。
   for(let i=0;i<11;i++) addTree(450+i*13,gateApproach.end+118+3*Math.sin(i),4.6+Math.cos(i),4.3+.5*Math.sin(i))
+  // 图书馆北墙与横向车道之间的树带，东门正面留出阶梯视线。
+  for(const px of [237,255,274,291,307]) addTree(px,534,3.55+.4*Math.sin(px),3.42)
+  for(const py of [549,565]) addTree(350,py,3.85,3.05)
+  for(const py of [634,646]) addTree(364,py,3.7,2.85)
+  addTree(379,538,4.6,3.6)
+  for(let i=0;i<16;i++) addTree(421+Math.sin(i),208+i*16,4.1+.25*Math.cos(i),3.4+.38*Math.sin(i))
+  for(const px of [185,238,291,331]) addTree(px,460,3.75,3.22)
+  for(let i=0;i<12;i++) addTree(146,216+i*19,4.3,3.5)
   const shades = new THREE.InstancedMesh(
     new THREE.PlaneGeometry().rotateX(-Math.PI / 2),
     materials.contactShadow,
@@ -286,7 +292,7 @@ function createBroadleafForest(group: THREE.Group, colliders: THREE.Box3[], mate
 
   trees.forEach((tree, index) => {
     const world = mapToWorld(tree.px, tree.py)
-    const base = tree.base ?? 0
+    const base = tree.base ?? courtGround(tree.px,tree.py)
     const senior = base === SENIOR_Y
     const trunkScale = senior ? 0.4 + tree.canopyRadius * 0.08 : 1.05 + tree.canopyRadius * 0.13
     dummy.position.set(world.x, base + tree.trunkHeight / 2, world.z)

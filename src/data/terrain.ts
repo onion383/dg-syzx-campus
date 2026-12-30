@@ -1,14 +1,7 @@
 import { dormGround } from './oldDorm'
-import { basketballArea, boundary, buildings, MAP, mapToWorld, track, worldToMap } from './campus'
+import { boundary, buildings, MAP, mapToWorld, track, worldToMap } from './campus'
 
-/**
- * 校园地形高差。
- *
- * 2026-12-26：根据 IMG_20260201_100558 的实拍，篮球场明显低于周边道路，
- * 西侧有白瓷砖挡墙、栏杆和一条下行坡道。这里先把篮球场做成下沉场地；
- * 教学楼台地、科学楼大台阶和地基高度将在后续迭代中继续加入同一高度函数。
- */
-export const BASKETBALL_DEPTH = 1.2
+
 
 /**
  * 田径场整体下沉的高度（米）。实拍中从西侧看台和两条入口坡道下到跑道，
@@ -106,8 +99,7 @@ function trackGroundHeightAtWorld(x: number, z: number): number | null {
   return x >= west && x <= fieldBounds.streetEdge && z >= north && z <= south ? -TRACK_DEPTH : null
 }
 
-/** 从跨校道下到篮球场的坡道（地图像素）；y1 是南侧高端，y0 是北侧低端。 */
-export const BASKETBALL_RAMP_PX = { x0: 255, x1: 277, y0: 455, y1: 486 }
+
 
 /**
  * 高一教学楼（teach1）在照片 IMG_20260201_091331 里坐在约 1m 高的灰色石材基座上。
@@ -202,6 +194,38 @@ export function scienceBank(px:number, d:number) {
  * 基座外扩 0.4m，入口外接外露台阶；有新的正立面照片后再校准高度。
  */
 export const CENTRAL_PODIUM_Y = 0.9
+export const ADMIN_BASE = .22
+export const ADMIN_FIRST_STOREY = 3.7
+// 体育馆侧为低地。后廊与图书馆前坪同高，暂按正面一层楼高估算。
+export const LIBRARY_TERRACE = ADMIN_BASE + ADMIN_FIRST_STOREY
+export const courtPads = [
+  // 体育馆西边的平台经器材区接通图书馆。东边只抬高三号楼所在的地块。
+  [140,440,108,470], [140,383,470,505], [640,790,237,376],
+  [217,360,505,670], [360,383,505,516], [360,383,530,540], [360,394,540,650],
+] as const
+export const courtRamps = [
+  {x0:360,x1:430,y0:516,y1:530,axis:'x'},
+  {x0:644,x1:665,y0:376,y1:411,axis:'y'},
+] as const
+export function courtRampY(x:number,y:number,r:typeof courtRamps[number]){
+  return LIBRARY_TERRACE*(r.axis==='x'?(r.x1-x)/(r.x1-r.x0):(r.y1-y)/(r.y1-r.y0))
+}
+// 每段十个踏面，段间平台长三个图上单位。
+export const courtSteps = Array.from({length:32},(_,i)=>{
+  const landing=i===10 || i===21
+  const flight=Math.floor(i/11)
+  const x1=419-i-flight*2
+  return {x1,x0:x1-(landing?3:1),height:LIBRARY_TERRACE*(i-flight+(landing?0:1))/30}
+})
+export function courtGround(x:number,y:number){
+  for(const [x0,x1,y0,y1] of courtPads)
+    if(x>=x0 && x<=x1 && y>=y0 && y<=y1) return LIBRARY_TERRACE
+  for(const r of courtRamps)
+    if(x>=r.x0 && x<=r.x1 && y>=r.y0 && y<=r.y1) return courtRampY(x,y,r)
+  if(((y>=505 && y<=516) || (y>=530 && y<=540)) && x>=383 && x<=419)
+    return courtSteps.find(s=>x>=s.x0)!.height
+  return 0
+}
 export const CANTEEN_BASE = .45
 export const CANTEEN_PLATFORM = 3.25
 export interface PodiumStairs {
@@ -223,6 +247,11 @@ export interface CentralPodiumSpec {
 const CENTRAL_PODIUM_MARGIN_PX = 0.4 / MAP.metersPerPixel
 const CENTRAL_PODIUM_STAIR_RUN_PX = 2.2 / MAP.metersPerPixel
 const CENTRAL_PODIUM_IDS = ['library', 'admin', 'art', 'gym', 'canteen1'] as const
+// 入口近照下沿裁切，踏步数和平台进深暂按门高推算。
+export const LIBRARY_ENTRY = {
+  height: 1.8, steps: 12, run: 4.2, width: 17, landing: 4.6,
+  galleryEnd: 24, northDepth: 4.25, southDepth: 8.65,
+}
 
 export const CENTRAL_PODIUM_SPECS: CentralPodiumSpec[] = CENTRAL_PODIUM_IDS.map((id) => {
   const building = buildings.find((b) => b.id === id)
@@ -240,6 +269,17 @@ export const CENTRAL_PODIUM_SPECS: CentralPodiumSpec[] = CENTRAL_PODIUM_IDS.map(
   }
   let stairs: PodiumStairs | undefined
   const entrance = building.entrance
+  if (id === 'admin') return {id,height:ADMIN_BASE,rects}
+  if (id === 'library' && entrance) {
+    const {height,run,width,landing}=LIBRARY_ENTRY
+    const scale=MAP.metersPerPixel
+    const x0=entrance.px+landing/scale
+    const half=width/(2*scale)
+    rects.push({x:entrance.px+CENTRAL_PODIUM_MARGIN_PX,y:entrance.py-half,
+      w:landing/scale-CENTRAL_PODIUM_MARGIN_PX,h:2*half})
+    const stairs:PodiumStairs={x0,x1:x0+run/scale,y0:entrance.py-half,y1:entrance.py+half,axis:'x',topAtMin:true}
+    return {id,height,rects,stairs}
+  }
   if (entrance) {
     const side = entrance.side
     const halfWidthPx = (entrance.width + 0.8) / MAP.metersPerPixel / 2
@@ -288,6 +328,19 @@ export const CENTRAL_PODIUM_SPECS: CentralPodiumSpec[] = CENTRAL_PODIUM_IDS.map(
   return { id, height: id === 'canteen1' ? CANTEEN_BASE : CENTRAL_PODIUM_Y, rects, stairs }
 })
 
+const libraryDoor=buildings.find(b=>b.id==='library')!.entrance!
+// 南廊架空，楼板和柱网由图书馆模型绘制，不生成实心石材基座。
+const southDeck={
+  x0:libraryDoor.px, x1:libraryDoor.px+LIBRARY_ENTRY.southDepth/MAP.metersPerPixel,
+  y0:libraryDoor.py+LIBRARY_ENTRY.width/2/MAP.metersPerPixel,
+  y1:libraryDoor.py+LIBRARY_ENTRY.galleryEnd/MAP.metersPerPixel,
+}
+const northRamp={
+  x0:libraryDoor.px, x1:libraryDoor.px+LIBRARY_ENTRY.northDepth/MAP.metersPerPixel,
+  y0:libraryDoor.py-LIBRARY_ENTRY.galleryEnd/MAP.metersPerPixel,
+  y1:libraryDoor.py-LIBRARY_ENTRY.width/2/MAP.metersPerPixel,
+}
+
 // 南侧后勤入口位于楼梯间与蓝顶厨房之间，平台与主楼基座相接。
 export const canteenSideDoor = {px: 678, py: 880, width: 6.7}
 const landing = {x: canteenSideDoor.px-10, y: canteenSideDoor.py + CENTRAL_PODIUM_MARGIN_PX, w: 20, h: 5}
@@ -306,11 +359,7 @@ export function groundHeightAtMap(px: number, py: number): number {
   const trackZ = (py - MAP.originPY) * MAP.metersPerPixel
   const trackHeight = trackGroundHeightAtWorld(trackX, trackZ)
   if (trackHeight !== null) return trackHeight
-  const ramp = BASKETBALL_RAMP_PX
-  if (px >= ramp.x0 && px <= ramp.x1 && py >= ramp.y0 && py <= ramp.y1) {
-    const t = (py - ramp.y0) / (ramp.y1 - ramp.y0)
-    return -BASKETBALL_DEPTH * (1 - t)
-  }
+
   const stairs = TEACH1_STAIRS_PX
   if (px >= stairs.x0 && px <= stairs.x1 && py >= stairs.y0 && py <= stairs.y1) {
     const t = (py - stairs.y0) / (stairs.y1 - stairs.y0)
@@ -341,7 +390,13 @@ export function groundHeightAtMap(px: number, py: number): number {
   ) {
     return SCIENCE_TERRACE_Y
   }
+  if(px>=northRamp.x0 && px<=northRamp.x1 && py>=northRamp.y0 && py<=northRamp.y1)
+    return LIBRARY_TERRACE+LIBRARY_ENTRY.height*(py-northRamp.y0)/(northRamp.y1-northRamp.y0)
+  if(px>=southDeck.x0 && px<=southDeck.x1 && py>=southDeck.y0 && py<=southDeck.y1)
+    return LIBRARY_TERRACE+LIBRARY_ENTRY.height
   for (const podium of CENTRAL_PODIUM_SPECS) {
+    if(podium.id==='admin' && px<=394 && py>=540 && py<=650) return LIBRARY_TERRACE
+    const offset=podium.id==='library'?LIBRARY_TERRACE:0
     const stair = podium.stairs
     if (stair && px >= stair.x0 && px <= stair.x1 && py >= stair.y0 && py <= stair.y1) {
       const t =
@@ -352,29 +407,29 @@ export function groundHeightAtMap(px: number, py: number): number {
           : stair.topAtMin
             ? (stair.y1 - py) / (stair.y1 - stair.y0)
             : (py - stair.y0) / (stair.y1 - stair.y0)
-      return podium.height * t
+      return offset + podium.height * t
     }
     for (const rect of podium.rects) {
       if (px >= rect.x && px <= rect.x + rect.w && py >= rect.y && py <= rect.y + rect.h) {
-        return podium.height
+        return offset + podium.height
       }
     }
   }
+  const court=courtGround(px,py)
+  if(court>0) return court
   for (const podium of TEACH1_PODIUM_RECTS) {
     if (px >= podium.x && px <= podium.x + podium.w && py >= podium.y && py <= podium.y + podium.h) {
       return TEACH1_PODIUM_Y
     }
   }
-  const area = basketballArea
-  if (px >= area.x && px <= area.x + area.w && py >= area.y && py <= area.y + area.h) {
-    return -BASKETBALL_DEPTH
-  }
+
   return 0
 }
 
 export function groundHeightAtWorld(x: number, z: number, previous=0): number {
-  const dorm=dormGround(x,z,previous)
-  if(dorm!==undefined) return dorm
   const p = worldToMap(x, z)
+  const base=courtGround(p.x,p.y)
+  const dorm=dormGround(x,z,previous-base)
+  if(dorm!==undefined) return base+dorm
   return groundHeightAtMap(p.x, p.y)
 }

@@ -23,9 +23,9 @@ import type { Materials } from './materials'
 import { mulberry32 } from './textures'
 import { buildTrackComplex } from './track'
 import {
-  BASKETBALL_DEPTH,
-  BASKETBALL_RAMP_PX,
+
   CENTRAL_PODIUM_SPECS,
+  LIBRARY_ENTRY, LIBRARY_TERRACE,
   scienceBank, scienceSection, SCIENCE_STEPS,
   SCIENCE_TERRACE_PX,
   SCIENCE_TERRACE_STAIRS_PX,
@@ -136,115 +136,7 @@ function addRailing(
   }
 }
 
-function addRampSurface(
-  group: THREE.Group,
-  x0: number,
-  x1: number,
-  zLow: number,
-  zHigh: number,
-  lowY: number,
-  highY: number,
-  material: THREE.Material,
-): void {
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute(
-    'position',
-    new THREE.BufferAttribute(
-      new Float32Array([
-        x0,
-        lowY,
-        zLow,
-        x1,
-        highY,
-        zHigh,
-        x1,
-        lowY,
-        zLow,
-        x0,
-        lowY,
-        zLow,
-        x0,
-        highY,
-        zHigh,
-        x1,
-        highY,
-        zHigh,
-      ]),
-      3,
-    ),
-  )
-  geometry.setAttribute(
-    'uv',
-    new THREE.BufferAttribute(
-      new Float32Array([
-        x0 * 0.55,
-        zLow * 0.55,
-        x1 * 0.55,
-        zHigh * 0.55,
-        x1 * 0.55,
-        zLow * 0.55,
-        x0 * 0.55,
-        zLow * 0.55,
-        x0 * 0.55,
-        zHigh * 0.55,
-        x1 * 0.55,
-        zHigh * 0.55,
-      ]),
-      2,
-    ),
-  )
-  geometry.computeVertexNormals()
-  const mesh = new THREE.Mesh(geometry, material)
-  mesh.receiveShadow = true
-  group.add(mesh)
-}
 
-/** 篮球场下沉盆地：白瓷砖挡墙、不锈钢栏杆和南侧下行坡道（照片 100558）。 */
-function addBasketballBasin(group: THREE.Group, colliders: THREE.Box3[], materials: Materials): void {
-  const rect = rectToWorld(basketballArea)
-  const depth = BASKETBALL_DEPTH
-  const wallT = 0.34
-  const topY = 0.95
-  const bottomY = -depth - 0.35
-  const ramp = BASKETBALL_RAMP_PX
-  const gapX0 = mapToWorld(ramp.x0, ramp.y1).x
-  const gapX1 = mapToWorld(ramp.x1, ramp.y1).x
-  const rampTopZ = mapToWorld(basketballArea.x + basketballArea.w / 2, ramp.y1).z
-  const walls: Array<[number, number, number, number]> = [
-    [rect.minX, rect.maxX, rect.minZ - wallT, rect.minZ],
-    [rect.minX - wallT, rect.minX, rect.minZ, rect.maxZ],
-    [rect.maxX, rect.maxX + wallT, rect.minZ, rect.maxZ],
-    [rect.minX, gapX0, rect.maxZ, rect.maxZ + wallT],
-    [gapX1, rect.maxX, rect.maxZ, rect.maxZ + wallT],
-    [gapX0 - wallT, gapX0, rect.maxZ, rampTopZ],
-    [gapX1, gapX1 + wallT, rect.maxZ, rampTopZ],
-  ]
-  for (const [x0, x1, z0, z1] of walls) {
-    addSolidBox(group, x0, x1, z0, z1, bottomY, topY, materials.tile)
-    addSolidBox(
-      group,
-      x0 - 0.035,
-      x1 + 0.035,
-      z0 - 0.035,
-      z1 + 0.035,
-      topY,
-      topY + 0.08,
-      materials.steelLight,
-    )
-    colliders.push(new THREE.Box3(new THREE.Vector3(x0, -depth, z0), new THREE.Vector3(x1, topY + 0.08, z1)))
-    addRailing(
-      group,
-      materials,
-      x0 === x1 ? x0 : x0 + 0.03,
-      z0 === z1 ? z0 : z0 + 0.03,
-      x0 === x1 ? x0 : x1 - 0.03,
-      z0 === z1 ? z0 : z1 - 0.03,
-      topY + 0.08,
-    )
-  }
-  // 坡道地面：从篮球场地面（-1.2m）向南升到跨校道（0m）
-  addRampSurface(group, gapX0, gapX1, rect.maxZ, rampTopZ, -depth, 0, materials.pavers)
-}
 
 /** 高一教学楼的石材基座与北翼入口外露台阶（照片 IMG_20260201_091331 的 1m 高台基）。 */
 function addTeach1Foundation(group: THREE.Group, materials: Materials): void {
@@ -665,8 +557,11 @@ function addTerraceLawnSlopes(group: THREE.Group, colliders: THREE.Box3[], mater
 }
 
 /** 图书馆 / 行政楼 / 艺术楼的石材基座和入口外露台阶。 */
-function addCentralPodiums(group: THREE.Group, materials: Materials): void {
+function addCentralPodiums(parent: THREE.Group, materials: Materials): void {
   for (const spec of CENTRAL_PODIUM_SPECS) {
+    const group=new THREE.Group()
+    if(spec.id==='library') group.position.y=LIBRARY_TERRACE
+    parent.add(group)
     for (const pxRect of spec.rects) {
       const r = rectToWorld(pxRect)
       addSolidBox(group, r.minX, r.maxX, r.minZ, r.maxZ, 0, spec.height, materials.stone)
@@ -679,7 +574,7 @@ function addCentralPodiums(group: THREE.Group, materials: Materials): void {
       w: stairs.x1 - stairs.x0,
       h: stairs.y1 - stairs.y0,
     })
-    const steps = spec.id === 'canteen1' ? 3 : 6
+    const steps = spec.id === 'library' ? LIBRARY_ENTRY.steps : spec.id === 'canteen1' ? 3 : 6
     const rise = spec.height / steps
     if (stairs.axis === 'x') {
       const run = (r.maxX - r.minX) / steps
@@ -721,7 +616,7 @@ const SURFACE_Y: Record<SurfaceKind, number> = {
 }
 
 const hoopBlue = new THREE.MeshStandardMaterial({ color: 0x315c86, roughness: 0.5, metalness: 0.25 })
-const hoopWhite = new THREE.MeshStandardMaterial({ color: 0xe6ebee, roughness: 0.65 })
+const hoopWhite = new THREE.MeshStandardMaterial({ color: 0x9abdbb, roughness: .23, transparent:true, opacity:.43 })
 const hoopOrange = new THREE.MeshStandardMaterial({ color: 0xe0762b, roughness: 0.45, metalness: 0.3 })
 const hoopNet = new THREE.MeshStandardMaterial({
   color: 0xeef0ec,
@@ -764,6 +659,10 @@ function addBasketballHoop(
   add(new THREE.BoxGeometry(0.08, 0.08, armZ1 - armZ0), hoopBlue, x, floorY + 3.35, (poleZ + boardZ) / 2)
   // backboard
   add(new THREE.BoxGeometry(1.8, 1.05, 0.06), hoopWhite, x, floorY + 3.425, boardZ)
+  for(const s of [-1,1]){
+    add(new THREE.BoxGeometry(.04,1.05,.065),hoopBlue,x+s*.89,floorY+3.425,boardZ)
+    add(new THREE.BoxGeometry(1.8,.04,.065),hoopBlue,x,floorY+3.425+s*.51,boardZ)
+  }
   // orange target outline on the court-facing side
   const targetZ = boardZ + dir * 0.045
   const targetY = floorY + 3.36
@@ -871,7 +770,7 @@ function addBasketballArea(
     const halfSize = 15
     const halfGap = 3
     const halfBlock = halfCount * halfSize + (halfCount - 1) * halfGap
-    const halfX = rect.maxX - 2.5 - halfSize / 2
+    const halfX = rect.maxX - 1.5 - halfSize / 2
     const halfStartZ = rect.cz - halfBlock / 2
     for (let i = 0; i < halfCount; i++) {
       const cz = halfStartZ + i * (halfSize + halfGap) + halfSize / 2
@@ -1055,33 +954,7 @@ function addGardenDetails(group: THREE.Group, materials: Materials): void {
   }
 }
 
-/** 草坪洞口：下沉篮球场 + 南侧坡道（两者拼成一个 T 形洞口）。 */
-function createBasketballLawnHole(): THREE.Path {
-  const r = rectToWorld(basketballArea)
-  const ramp = BASKETBALL_RAMP_PX
-  const rampTop = mapToWorld(ramp.x0, ramp.y1)
-  const rampBottom = mapToWorld(ramp.x0, ramp.y0)
-  const rampRight = mapToWorld(ramp.x1, ramp.y0)
-  const points = [
-    { x: r.minX, z: r.maxZ },
-    { x: r.minX, z: r.minZ },
-    { x: r.maxX, z: r.minZ },
-    { x: r.maxX, z: r.maxZ },
-    { x: rampRight.x, z: r.maxZ },
-    { x: rampRight.x, z: rampBottom.z },
-    { x: rampTop.x, z: rampTop.z },
-    { x: rampBottom.x, z: r.maxZ },
-  ]
-  const hole = new THREE.Path()
-  points.forEach((p, i) => {
-    const x = p.x
-    const y = -p.z
-    if (i === 0) hole.moveTo(x, y)
-    else hole.lineTo(x, y)
-  })
-  hole.closePath()
-  return hole
-}
+
 
 export function buildGrounds(root: THREE.Group, colliders: THREE.Box3[], materials: Materials): void {
   const group = new THREE.Group()
@@ -1105,7 +978,7 @@ export function buildGrounds(root: THREE.Group, colliders: THREE.Box3[], materia
   lawnShape.lineTo(streetEdge, grassMax)
   lawnShape.lineTo(grassMin, grassMax)
   lawnShape.closePath()
-  lawnShape.holes.push(createBasketballLawnHole())
+
   const lawn = new THREE.Mesh(shapeGeometryWorldUV(lawnShape, 5.5), materials.grass)
   lawn.rotation.x = -Math.PI / 2
   lawn.position.y = -0.006
@@ -1125,9 +998,9 @@ export function buildGrounds(root: THREE.Group, colliders: THREE.Box3[], materia
   addSolidBox(group, streetEdge, streetEdge+.1, north, south, lowY, 0, materials.slabConcrete)
   addPaths(group, materials)
   buildTrackComplex(group, colliders, materials)
-  addBasketballArea(group, materials, basketballArea, true, -BASKETBALL_DEPTH, colliders)
+  addBasketballArea(group, materials, basketballArea, true, LIBRARY_TERRACE, colliders)
   addBasketballArea(group, materials, smallCourtsArea, false, 0, colliders)
-  addBasketballBasin(group, colliders, materials)
+
   addTennisCourt(group, materials)
   addPond(group, colliders, materials)
   addGardenDetails(group, materials)

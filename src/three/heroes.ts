@@ -1,6 +1,9 @@
 import * as THREE from 'three'
 import { buildTeachingCourt, trimLegacyWing } from './teachingCourt'
 import { buildCanteen } from './canteen'
+import { buildLibrary } from './library'
+import { buildAdmin } from './admin'
+import { buildDormFour } from './dormFour'
 import { finishGate } from './gate'
 import { detailGym } from './gym'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -10,7 +13,7 @@ import { gateApproach, mapToWorld } from '../data/campus'
 import type { Materials } from './materials'
 import { assetUrl } from './textures'
 import { createFacades, type FacadeIndex } from './facades'
-import { CENTRAL_PODIUM_Y, SCIENCE_TERRACE_Y, TEACH1_PODIUM_Y } from '../data/terrain'
+import { CENTRAL_PODIUM_Y, SCIENCE_TERRACE_Y, TEACH1_PODIUM_Y, LIBRARY_TERRACE } from '../data/terrain'
 
 /**
  * 已经由 Blender 建模并替换掉 Three.js 程序化体量的建筑。
@@ -70,31 +73,11 @@ const HERO_ASSETS: HeroAssetDef[] = [
     baseY: CENTRAL_PODIUM_Y,
   },
   {
-    ids: ['library'],
-    url: 'models/library.glb',
-    // 图书馆 rect x218..328, y540..655
-    originPx: { x: 273, y: 597.5 },
-    baseY: CENTRAL_PODIUM_Y,
-  },
-  {
-    ids: ['admin'],
-    url: 'models/admin.glb',
-    // 行政办公楼 rect x386..432, y540..650
-    originPx: { x: 409, y: 595 },
-    baseY: CENTRAL_PODIUM_Y,
-  },
-  {
     ids: ['art'],
     url: 'models/art.glb',
     // 艺术楼 rect x355..459, y652..700
     originPx: { x: 407, y: 676 },
     baseY: CENTRAL_PODIUM_Y,
-  },
-  {
-    ids: ['dorm4'],
-    url: 'models/dorm4.glb',
-    // 4号学生宿舍楼 rect x160..420, y118..185
-    originPx: { x: 290, y: 151.5 },
   },
   {
     ids: ['science'],
@@ -182,12 +165,15 @@ export function loadBlenderHeroes(
   draco.setDecoderPath(assetUrl('draco/'))
   loader.setDRACOLoader(draco)
   buildCanteen(root, materials, colliders, manager)
+  buildLibrary(root, materials, colliders, manager)
+  buildAdmin(root, materials, colliders, manager)
+  buildDormFour(root, materials, colliders, manager)
   buildTeachingCourt(root, materials, colliders, manager)
   const decorate = createFacades(materials, manager, colliders)
   // 旧宿舍使用实拍重建的参数模型。沿用场景名称，以便地图、反射烘焙和调试定位。
   for (const {def,origin} of oldDormLayouts) {
     const model=new THREE.Group()
-    model.position.set(origin.cx,0,origin.cz)
+    model.position.set(origin.cx,def.id==='dorm3'?LIBRARY_TERRACE:0,origin.cz)
     model.rotation.y=-Math.PI/2
     model.updateMatrixWorld()
     model.name='blender-'+def.id

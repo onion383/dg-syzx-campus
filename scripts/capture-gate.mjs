@@ -16,8 +16,11 @@ try {
     e.renderer.setAnimationLoop(null)
     const {x,z}=e.scene.getObjectByName('blender-seGate').position
     const length=32.64, halfWidth=9.86
-    for (const dx of [-5,-3,0,1.5,5.35,5.95,6.42]) {
+    // The retracted gate occupies the west edge only at the threshold.
+    if(e.controls.canOccupy(x-5,z+.4,0)) throw Error('Missing retracted gate collider')
+    for (const dx of [-5,-4,-3,0,1.5,5.35,5.95,6.42]) {
       for(let dz=-length-4;dz<20;dz+=.2) {
+        if(dx===-5 && dz>-.19 && dz<1.01) continue
         if(!e.controls.canOccupy(x+dx,z+dz,0)) throw Error('Gate passage blocked at '+[dx,dz])
       }
     }

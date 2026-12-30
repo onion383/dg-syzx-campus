@@ -255,7 +255,7 @@ export function createMaterials(manager: THREE.LoadingManager, maxAnisotropy: nu
   const basketballHalf = new THREE.MeshStandardMaterial({ map: bbHalf, roughness: 0.9, metalness: 0 })
   const tennis = new THREE.MeshStandardMaterial({ map: tennisTex, roughness: 0.88, metalness: 0 })
   const football = new THREE.MeshStandardMaterial({ map: footballTex, color: 0xccd3cd, roughness: 0.95, metalness: 0 })
-  const courtSurround = new THREE.MeshStandardMaterial({ color: 0x934133, roughness: 0.92, metalness: 0 })
+  const courtSurround = new THREE.MeshStandardMaterial({ color: 0xa85750, roughness: 0.92, metalness: 0 })
 
   const steelDark = new THREE.MeshStandardMaterial({ color: 0x2c3237, roughness: 0.44, metalness: 0.62 })
   const steelLight = new THREE.MeshStandardMaterial({ color: 0xc6cbd0, roughness: 0.25, metalness: 0.9 })

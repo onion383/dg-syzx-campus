@@ -21,6 +21,13 @@ const anniversary = ref(false)
 const viewpoints = [
   { name: '东南门 · 门卫室', x: 519, y: gateApproach.end + 31, yaw: -.69, pitch: .085 },
   { name: '体育馆正面', x: 532.5, y: 590, yaw: 0, pitch: .29 },
+  { name: '图书馆 · 东门大台阶', x: 381, y: 597.5, yaw: Math.PI/2, pitch: .39 },
+  { name: '行政楼 · 主干道正面', x: 519, y: 595, yaw: Math.PI/2, pitch: .28 },
+  { name: '行政楼 · 图书馆侧外廊', x: 356, y: 605, yaw: -1.22, pitch: .38 },
+  { name: '体育馆 · 车坡与双侧台阶', x: 447, y: 523, yaw: Math.PI/2, pitch: .17 },
+  { name: '4 号宿舍 · 篮球场正面', x: 290, y: 333, yaw: 0, pitch: .16 },
+  { name: '高平台 · 运动器材', x: 250, y: 470, yaw: -.52, pitch: .06 },
+  { name: '3 号宿舍 · 高平台', x: 646, y: 314, yaw: -Math.PI/2, pitch: .32 },
   { name: '中心广场', x: 518, y: 1090, yaw: 0, pitch: 0.11 },
   { name: '医务室旁 · 高三楼坡口', x: 456, y: 1036, yaw: Math.PI/2, pitch: .035 },
   { name: '二期 · 教学3号楼', x: 282, y: 979, yaw: Math.PI, pitch: .27 },

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { GYM_HEIGHT_SCALE, GYM_SIGN_CENTER } from '../data/zones/public'
 
 // The anniversary decorations are removable. Keep the geometry in gym-local metres.
 const verses = [
@@ -33,7 +34,7 @@ function screen(text: string) {
     ctx.fillRect(0, 0, 2048, 128)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.font = 'bold 86px "Microsoft YaHei", sans-serif'
+    ctx.font = 'bold 110px "Microsoft YaHei", sans-serif'
     ctx.fillStyle = '#e03a30'
     ctx.shadowColor = '#d02a21'
     ctx.shadowBlur = 9
@@ -84,6 +85,13 @@ export function gymGlazing(model: THREE.Group, probe: THREE.Texture) {
 }
 
 export function detailGym(model: THREE.Group) {
+  model.scale.y = GYM_HEIGHT_SCALE
+  // 屋顶字的顶点使用馆内坐标，以字架中线为轴还原字形比例。
+  for (const child of model.children) {
+    if (!child.name.startsWith('hero_text')) continue
+    child.scale.y = 1 / GYM_HEIGHT_SCALE
+    child.position.y = GYM_SIGN_CENTER * (1 - child.scale.y)
+  }
   const day = screen('东 莞 实 验 中 学　体 育 馆')
   day.name = 'gym-day'
   model.add(day)

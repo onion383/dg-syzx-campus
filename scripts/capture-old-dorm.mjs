@@ -16,14 +16,14 @@ try {
     const e=window.__campusExperience
     e.renderer.setAnimationLoop(null)
     for(const id of ['dorm1','dorm2','dorm3']){
-      const {x,z}=e.scene.getObjectByName('blender-'+id).position
+      const {x,z,y:base}=e.scene.getObjectByName('blender-'+id).position
       for(const dx of [-.65,0,.65]){
         for(let dz=19;dz>=6;dz-=.15)
-          if(!e.controls.canOccupy(x-dz,z+dx,0)) throw Error(id+' gate blocked '+[dx,dz])
+          if(!e.controls.canOccupy(x-dz,z+dx,base)) throw Error(id+' gate blocked '+[dx,dz])
       }
       const width=5.78
       for(const direction of [-1,1]){
-        let u=0,v=6,h=0
+        let u=0,v=6,h=base
         function walk(a,b,expected){
           const count=Math.max(1,Math.ceil(Math.hypot(a-u,b-v)/.13))
           for(let i=count;i>0;i--){
@@ -33,7 +33,7 @@ try {
             if(!e.controls.canOccupy(xx,zz,h)) throw Error('Blocked '+[id,u,v,h])
             h=e.controls.groundAt(xx,zz,h)
           }
-          if(Math.abs(h-expected)>.05) throw Error('Height mismatch '+[id,u,v,h,expected])
+          if(Math.abs(h-base-expected)>.05) throw Error('Height mismatch '+[id,u,v,h,expected])
         }
         let a=direction
         walk(a*4.51,6,0)
@@ -54,9 +54,9 @@ try {
           walk(a*(width+.85),1.0,(k-1)*3.2)
         }
       }
-      if(e.controls.canOccupy(x-12.25,z+1.7,0)) throw Error(id+' missing gate collision')
-      if(e.controls.canOccupy(x-13.9,z+2.8,0)) throw Error('Window collision missing')
-      if(!e.controls.canOccupy(x-13.9,z+1.6,0)) throw Error('Gate not recessed')
+      if(e.controls.canOccupy(x-12.25,z+1.7,base)) throw Error(id+' missing gate collision')
+      if(e.controls.canOccupy(x-13.9,z+2.8,base)) throw Error('Window collision missing')
+      if(!e.controls.canOccupy(x-13.9,z+1.6,base)) throw Error('Gate not recessed')
     }
   })
   for(const view of [

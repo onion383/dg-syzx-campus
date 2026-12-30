@@ -845,7 +845,7 @@ export function buildBuildings(
   for (const def of buildings) {
     if (BLENDER_BUILDING_IDS.has(def.id)) {
       // 老宿舍需保留中间楼梯间和两翼走道，由 oldDorm 按墙段创建碰撞。
-      if (/^dorm[123]$/.test(def.id) || ['canteen1','teach2','teach3'].includes(def.id)) continue
+      if (/^dorm[1234]$/.test(def.id) || ['admin','canteen1','teach2','teach3'].includes(def.id)) continue
       // 这些建筑的视觉外观由 Blender 导出的 GLB 提供。
       // 这里只保留碰撞盒与地面接触阴影，避免出现两份重叠的模型。
       for (const volume of def.volumes) {
