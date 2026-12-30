@@ -27,6 +27,7 @@ const PLAYER_HEIGHT = 1.8
 const MAX_STEP_UP = 0.45
 const MAX_DROP = 0.55
 const LOOK_SENSITIVITY = 0.0022
+const TOUCH_LOOK_SENSITIVITY = 0.0042
 
 /**
  * 第一人称漫游：指针锁定看、WASD/方向键走、Shift 跑、R 回出生点。
@@ -45,6 +46,10 @@ export class WalkControls {
   private readonly velocity = new THREE.Vector2()
   private readonly playerBox = new THREE.Box3()
   private locked = false
+  private active = false
+  private virtualForward = 0
+  private virtualStrafe = 0
+  private virtualSprint = false
   private disposed = false
   private yaw = 0
   private pitch = 0
@@ -71,6 +76,53 @@ export class WalkControls {
 
   get isLocked(): boolean {
     return this.locked
+  }
+
+  /** 是否处于漫游输入态（桌面指针锁定，或移动端虚拟手柄激活） */
+  get isActive(): boolean {
+    return this.locked || this.active
+  }
+
+  /** 移动端进入虚拟手柄漫游：不请求指针锁定 */
+  enterVirtual(): void {
+    if (this.disposed) return
+    this.active = true
+    this.onLockChange?.(true)
+  }
+
+  /** 移动端退出虚拟手柄漫游 */
+  exitVirtual(): void {
+    if (!this.active) return
+    this.active = false
+    this.clearVirtualInput()
+    this.onLockChange?.(false)
+  }
+
+  /** 摇杆归一化输入：forward 前后(-1..1)，strafe 左右(-1..1) */
+  setVirtualMove(forward: number, strafe: number): void {
+    this.virtualForward = THREE.MathUtils.clamp(forward, -1, 1)
+    this.virtualStrafe = THREE.MathUtils.clamp(strafe, -1, 1)
+  }
+
+  setVirtualSprint(sprint: boolean): void {
+    this.virtualSprint = sprint
+  }
+
+  /** 触摸拖动环视，dx/dy 为屏幕像素增量 */
+  addLookDelta(dx: number, dy: number): void {
+    if (!this.isActive) return
+    this.yaw -= dx * TOUCH_LOOK_SENSITIVITY
+    this.pitch -= dy * TOUCH_LOOK_SENSITIVITY
+    this.pitch = THREE.MathUtils.clamp(this.pitch, -1.45, 1.45)
+    this.applyLook()
+  }
+
+  private clearVirtualInput(): void {
+    this.virtualForward = 0
+    this.virtualStrafe = 0
+    this.virtualSprint = false
+    this.keys.clear()
+    this.velocity.set(0, 0)
   }
 
   /** 要求浏览器锁定鼠标；必须由用户手势（点击按钮）触发 */
@@ -113,17 +165,21 @@ export class WalkControls {
     const dt = Math.min(deltaSeconds, 0.05)
     let targetVX = 0
     let targetVZ = 0
-    if (this.locked) {
+    if (this.isActive) {
       const forward =
         (this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) -
-        (this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0)
+        (this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0) +
+        this.virtualForward
       const strafe =
         (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0) -
-        (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0)
+        (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0) +
+        this.virtualStrafe
       if (forward !== 0 || strafe !== 0) {
-        const length = Math.hypot(forward, strafe)
+        const length = Math.max(1, Math.hypot(forward, strafe))
         const speed =
-          this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') ? SPRINT_SPEED : WALK_SPEED
+          this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.virtualSprint
+            ? SPRINT_SPEED
+            : WALK_SPEED
         const f = forward / length
         const s = strafe / length
         // yaw = 0 时镜头看向 -Z
@@ -190,11 +246,11 @@ export class WalkControls {
     const locked = document.pointerLockElement === this.domElement
     if (locked === this.locked) return
     this.locked = locked
-    if (!locked) {
+    if (!locked && !this.active) {
       this.keys.clear()
       this.velocity.set(0, 0)
     }
-    this.onLockChange?.(locked)
+    this.onLockChange?.(this.isActive)
   }
 
   private readonly handlePointerLockError = (): void => {
@@ -202,7 +258,7 @@ export class WalkControls {
   }
 
   private readonly handleMouseMove = (event: MouseEvent): void => {
-    if (!this.locked) return
+    if (!this.locked || this.active) return
     this.yaw -= event.movementX * LOOK_SENSITIVITY
     this.pitch -= event.movementY * LOOK_SENSITIVITY
     this.pitch = THREE.MathUtils.clamp(this.pitch, -1.45, 1.45)
@@ -210,7 +266,7 @@ export class WalkControls {
   }
 
   private readonly handleKeyDown = (event: KeyboardEvent): void => {
-    if (!this.locked) return
+    if (!this.locked || this.active) return
     if (
       event.code === 'ArrowUp' ||
       event.code === 'ArrowDown' ||
@@ -238,6 +294,7 @@ export class WalkControls {
   dispose(): void {
     if (this.disposed) return
     this.disposed = true
+    this.active = false
     document.removeEventListener('pointerlockchange', this.handlePointerLockChange)
     document.removeEventListener('pointerlockerror', this.handlePointerLockError)
     document.removeEventListener('mousemove', this.handleMouseMove)

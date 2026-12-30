@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { gateApproach } from './data/campus'
 import Minimap from './components/Minimap.vue'
+import TouchPad from './components/TouchPad.vue'
 import { CampusExperience, type PlayerMapPose } from './three/experience'
 import './styles/app.css'
 
@@ -11,6 +12,10 @@ const container = ref<HTMLDivElement | null>(null)
 const status = ref<Status>('loading')
 const locked = ref(false)
 const started = ref(false)
+const isTouchScreen =
+  typeof window !== 'undefined' &&
+  (window.matchMedia?.('(pointer: coarse)').matches || navigator.maxTouchPoints > 0)
+const padMode = ref(isTouchScreen)
 const location = ref('东南门')
 const errorMessage = ref('')
 const progressLoaded = ref(0)
@@ -88,6 +93,7 @@ onMounted(() => {
       },
       onError: (message) => showError(message),
     })
+    experience.setVirtualMode(padMode.value)
     if (import.meta.env.DEV) {
       ;(window as unknown as { __campusExperience?: CampusExperience }).__campusExperience =
         experience
@@ -124,6 +130,16 @@ function enter(): void {
   destination.value=''
   experience?.enter()
 }
+
+function togglePad(): void {
+  padMode.value = !padMode.value
+  experience?.setVirtualMode(padMode.value)
+}
+
+function exitTour(): void {
+  if (padMode.value) experience?.exitVirtual()
+  else if (document.pointerLockElement) document.exitPointerLock()
+}
 </script>
 
 <template>
@@ -156,7 +172,13 @@ function enter(): void {
 
         <div class="crosshair" aria-hidden="true"></div>
 
-        <footer class="controls-hint glass">
+        <button
+          type="button"
+          class="mode-toggle glass"
+          @click="togglePad"
+        >{{ padMode ? '切到键鼠' : '切到手柄' }}</button>
+
+        <footer v-if="!padMode" class="controls-hint glass">
           <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动</span>
           <i></i>
           <span><kbd>鼠标</kbd> 环视</span>
@@ -167,8 +189,20 @@ function enter(): void {
           <i></i>
           <span><kbd>Esc</kbd> 暂停</span>
         </footer>
+        <footer v-else class="controls-hint glass touch-hint">
+          左下摇杆移动 · 滑动屏幕环视 · 右侧按钮奔跑/退出
+        </footer>
       </div>
     </Transition>
+
+    <TouchPad
+      v-if="locked && padMode && status !== 'error'"
+      @move="(f, s) => experience?.setVirtualMove(f, s)"
+      @sprint="(a) => experience?.setVirtualSprint(a)"
+      @look="(dx, dy) => experience?.addLookDelta(dx, dy)"
+      @reset="experience?.resetPlayer()"
+      @pause="exitTour"
+    />
 
     <section v-if="!locked && status !== 'error'" class="gate">
       <div class="panel glass-panel">
@@ -187,12 +221,26 @@ function enter(): void {
           <div class="progress-bar" :style="{ width: `${Math.max(progressPercent, 6)}%` }"></div>
         </div>
 
-        <ul v-if="status === 'ready'" class="controls-grid">
+        <label v-if="status === 'ready'" class="destination">
+          控制方式
+          <span class="mode-switch">
+            <button type="button" :class="{ on: padMode }" @click="padMode = true; experience?.setVirtualMode(true)">手柄</button>
+            <button type="button" :class="{ on: !padMode }" @click="padMode = false; experience?.setVirtualMode(false)">键鼠</button>
+          </span>
+        </label>
+
+        <ul v-if="status === 'ready' && !padMode" class="controls-grid">
           <li><kbd>W A S D</kbd><span>行走（方向键也可以）</span></li>
           <li><kbd>鼠标</kbd><span>环视四周</span></li>
           <li><kbd>Shift</kbd><span>加速奔跑</span></li>
           <li><kbd>R</kbd><span>回到东南门</span></li>
           <li><kbd>Esc</kbd><span>释放鼠标、暂停漫游</span></li>
+        </ul>
+        <ul v-else-if="status === 'ready'" class="controls-grid">
+          <li><kbd>左下摇杆</kbd><span>前后左右行走</span></li>
+          <li><kbd>滑动屏幕</kbd><span>环视四周</span></li>
+          <li><kbd>奔跑</kbd><span>按住加速</span></li>
+          <li><kbd>回校门 / 退出</kbd><span>重置或暂停漫游</span></li>
         </ul>
 
         <label v-if="status==='ready'" class="destination">
@@ -213,7 +261,11 @@ function enter(): void {
         </button>
 
         <p v-if="status === 'ready'" class="hint">
-          点击后浏览器会锁定鼠标指针，按 Esc 可随时退出。建议使用桌面版 Chrome / Edge 和独立显卡。
+          {{
+            padMode
+              ? '移动端将启用虚拟手柄：左下摇杆行走、滑动屏幕环视；也可切换到键鼠模式。'
+              : '点击后浏览器会锁定鼠标指针，按 Esc 可随时退出。建议使用桌面版 Chrome / Edge 和独立显卡。'
+          }}
         </p>
         <p v-else class="hint">首次进入需要加载建筑、玻璃反射和天空，耗时取决于设备与网速。</p>
 

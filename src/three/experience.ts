@@ -131,11 +131,14 @@ export class CampusExperience {
       spawn: { x: spawnWorld.x, z: spawnWorld.z, yaw: spawn.yaw },
       bounds: limit,
       heightAt: groundHeightAtWorld,
-      onLockChange: (locked) => {
-        this.callbacks.onLockChange?.(locked)
-        if (locked) {
+      onLockChange: (active) => {
+        this.callbacks.onLockChange?.(active)
+        if (active) {
           this.lastTime = performance.now()
           this.hudTimer = 1
+          this.dirty = true
+        } else {
+          this.dirty = true
         }
       },
       onError: (message) => this.callbacks.onError?.(message),
@@ -153,7 +156,41 @@ export class CampusExperience {
   }
 
   enter(): void {
-    this.controls.enter()
+    if (this.virtualEnabled) {
+      this.controls.enterVirtual()
+    } else {
+      this.controls.enter()
+    }
+  }
+
+  /** 是否使用虚拟手柄（移动端默认为 true，可在界面切换） */
+  private virtualEnabled = false
+
+  setVirtualMode(enabled: boolean): void {
+    if (enabled === this.virtualEnabled) return
+    this.virtualEnabled = enabled
+    if (this.controls.isLocked) document.exitPointerLock()
+    this.controls.exitVirtual()
+  }
+
+  get isVirtualMode(): boolean {
+    return this.virtualEnabled
+  }
+
+  exitVirtual(): void {
+    this.controls.exitVirtual()
+  }
+
+  setVirtualMove(forward: number, strafe: number): void {
+    this.controls.setVirtualMove(forward, strafe)
+  }
+
+  setVirtualSprint(sprint: boolean): void {
+    this.controls.setVirtualSprint(sprint)
+  }
+
+  addLookDelta(dx: number, dy: number): void {
+    this.controls.addLookDelta(dx, dy)
   }
 
   resetPlayer(): void {
@@ -236,7 +273,7 @@ export class CampusExperience {
     this.controls.update(dt)
     // A static campus needs no redraw behind the pause screen. Batch the
     // initial Draco loads into a single shadow pass when the scene is ready.
-    if (this.ready && (this.dirty || this.controls.isLocked || this.renderer.shadowMap.needsUpdate)) {
+    if (this.ready && (this.dirty || this.controls.isActive || this.renderer.shadowMap.needsUpdate)) {
       this.renderer.render(this.scene, this.camera)
       this.dirty = false
     }
