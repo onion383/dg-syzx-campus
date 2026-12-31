@@ -268,15 +268,24 @@ export function buildTeachingCourt(root:THREE.Group,m:Materials,colliders:THREE.
           for(const s of [-1,1]) {
             box(tile,0,y-.24,s*(w/2-.1),len,.55,.2)
             if(l<6) {
-              const gap=(!k && s<0) ? 2.44 : 0
-              rail(-gap/2,y,s*(w/2-.08),len-gap)
+              const gap=(!k && s<0) ? 3.4 : 0
+              rail(gap/2,y,s*(w/2-.08),len-gap)
             }
           }
-          if(!k) box(tile,len/2-1.22,y-.19,-3.34,2.44,.38,3.3)
+          // 局部 +x 朝北。平台在北段南端向西接上南段，留出转弯口。
+          if(!k){
+            box(tile,-len/2+1.7,y-.19,-w/2-1.7,3.4,.38,3.4)
+            rail(-len/2+1.7,y,-w/2-3.32,3.4)
+            frame(p.x,mapToWorld(0,b).z)
+            rail(1.7,y,-.08,3.4)
+            rail(-3.46,y,-3.32,3.4)
+            frame(p.x,p.z,Math.PI/2)
+          }
         }
       }
       // The court canopy leaves the building squarely. Turn under the south gallery.
-      const linkX=(py:number)=>py>=960?341:388+(935-py)*.334
+      // 由教学楼正交出发，在架空层内横穿，到山墙前转向五级台阶。
+      const linkX=(py:number)=>py>=960?341:py===950?384:388+Math.max(0,930-py)/3
       const ally=m.steelLight
       const vault=galleryBuilder(group,ally,(mat,a,b,t)=>{
         const delta=b.clone().sub(a)
@@ -314,6 +323,8 @@ export function buildTeachingCourt(root:THREE.Group,m:Materials,colliders:THREE.
       }
       const steps=mapToWorld(388,935)
       frame(steps.x,steps.z)
+      const stairRun=steps.z-mapToWorld(388,930).z
+      vault((u,v,h)=>at(v,2.68+h+u/stairRun*LINK_STEPS.count*LINK_STEPS.rise,-u),stairRun,3.32,2)
       for(let i=0;i<LINK_STEPS.count;i++){
         const h=(i+1)*LINK_STEPS.rise
         box(m.stone,0,h/2,-(i+.5)*.34,6.12,h,.34)
@@ -321,7 +332,11 @@ export function buildTeachingCourt(root:THREE.Group,m:Materials,colliders:THREE.
       }
       const entry=mapToWorld(361,955)
       frame(entry.x,entry.z)
-      box(m.pavers,.4,.03,0,17,.06,3.4)
+      box(m.pavers,.51,.03,0,18.2,.06,3.4)
+      for(const x of [-6.8,7.82]){
+        box(m.slabConcrete,x,3.41,0,3.46,.22,3.4)
+        box(m.lampGlow,x,3.28,0,1.16,.05,.54)
+      }
       box(m.gateRed,0,3.17,-1.1,20.8,.08,.08)
       for(const x of [-7,-3,1,5,8]) box(m.lampGlow,x,3.29,0,.55,.07,.55)
       for(let l=1;l<=6;l++){

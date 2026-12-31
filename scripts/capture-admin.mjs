@@ -59,9 +59,12 @@ try {
     const gallery=walk(433,455,0,1100)
     const dorm3=walk(654,413,0,405)
     const north=walk(290,335,0,668)
-    const routes={ramp,stairs,covered,back,branch,platform,gallery,dorm3,north}
-    if(platform[1]>404 || gallery[1]>212 || dorm3[1]>328 || north[1]>188)
+    const routes={ramp,stairs,covered,back,branch,platform,gallery,north}
+    if(platform[1]>404 || gallery[1]>212 || north[1]>188)
       throw Error('Court access blocked: '+JSON.stringify(routes))
+    // 3 号宿舍楼回到地面：西侧步道可直达楼下，不再有抬高平台。
+    if(dorm3[1]>328 || Math.abs(dorm3[2]-1.7)>.01)
+      throw Error('Dorm 3 ground blocked: '+dorm3)
     const edge=walk(433,305,-Math.PI/2,55)
     if(edge[0]>440 || edge[0]<437) throw Error('Gallery railing: '+edge)
     for(const [x,z] of [[445,305],[529,193],[717,201],[509,491]]){

@@ -240,7 +240,10 @@ export interface AreaDef {
 
 /** HUD 区域名称（世界构建器之外，仅用于位置显示） */
 export const areas: AreaDef[] = [
-  { id:'seniorApproach',name:'医务室旁 · 高三楼坡道',rect:{x:382,y:1029,w:56,h:14},priority:5 },
+  { id:'pavilionSteps',name:'低平台小阶梯',rect:{x:427,y:1083,w:11,h:7},priority:5 },
+  { id:'lowerGarden',name:'高三 · 大平台与角亭',rect:{x:394,y:1069,w:33,h:45},priority:5 },
+  { id:'seniorPavilion',name:'思远亭',rect:{x:386,y:1043,w:17,h:22},priority:5 },
+  { id:'seniorApproach',name:'医务室旁 · 高三入口阶梯',rect:{x:382,y:1029,w:56,h:14},priority:5 },
   { id:'seniorCourt',name:'高三教学楼前庭',rect:{x:210,y:960,w:145,h:110},priority:15 },
   { id: 'seGate', name: '东南门', rect: { x: 470, y: gateApproach.start, w: 110, h: gateApproach.end - gateApproach.start + 84 }, priority: 10 },
   { id: 'northGate', name: '北门', rect: { x: 590, y: 90, w: 100, h: 40 }, priority: 10 },

@@ -14,7 +14,7 @@ import {
   worldToMap,
 } from '../data/campus'
 import type { PlayerMapPose } from '../three/experience'
-import { SENIOR_DECKS, SENIOR_RAMP, SENIOR_STAIRS, TRACK_ENTRIES, TRACK_STAND_HALF_LENGTH,
+import { SENIOR_DECKS, SENIOR_ENTRY, SENIOR_GARDEN, SENIOR_STAIRS, TRACK_ENTRIES, TRACK_STAND_HALF_LENGTH,
   TRACK_CHUTE_WIDTH, TRACK_APRON_WIDTH, TRACK_STAND_DEPTH, TRACK_ENTRY_WIDTH } from '../data/terrain'
 
 const props = defineProps<{
@@ -108,7 +108,10 @@ const marker = computed(() => {
       />
       <!-- 跑道与内场 -->
       <rect v-for="rect in [...SENIOR_DECKS, SENIOR_STAIRS]" :key="rect.y" :x="rect.x" :y="rect.y" :width="rect.w" :height="rect.h" fill="#bbb7aa"/>
-      <rect :x="SENIOR_RAMP.x" :y="SENIOR_RAMP.y" :width="SENIOR_RAMP.w" :height="SENIOR_RAMP.h" fill="#ebcd87"/>
+      <rect v-for="r in [SENIOR_GARDEN.path,SENIOR_GARDEN.court,SENIOR_GARDEN.terrace,SENIOR_GARDEN.side]" :key="r.x" :x="r.x" :y="r.y" :width="r.w" :height="r.h" fill="#c6bdae"/>
+      <rect x="414" y="1072" width="10" height="10" fill="#b04c35"/>
+      <rect x="390" y="1053" width="10" height="10" fill="#b04c35"/>
+      <rect :x="SENIOR_ENTRY.x" :y="SENIOR_ENTRY.y" :width="SENIOR_ENTRY.w" :height="SENIOR_ENTRY.h" fill="#ebcd87"/>
       <rect
         :x="trackPx.outer.x"
         :y="trackPx.outer.y"

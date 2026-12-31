@@ -54,15 +54,15 @@ export function phaseOne(model:THREE.Group,office:boolean,m:Materials,
     }
     tile(-4.33,11.25,0,2.9,22.5,30.58)
     tile(0,23.19,0,6.7,1.38,38)
-    const walk=new THREE.Mesh(boxGeometryWorldUV(5.1,.08,68,2.2),m.pavers)
-    walk.position.set(-14.28,.012,3.4)
+    const walk=new THREE.Mesh(boxGeometryWorldUV(5.1,.08,19.04,2.2),m.pavers)
+    walk.position.set(-14.28,.012,27.88)
     walk.receiveShadow=true
     model.add(walk)
     for(const s of [-1,1]){
       const end=s<0?30.6:37.4
       tile(-4.33,11.25,s*(end+25.4)/2,2.9,22.5,end-25.4)
-      add(cube,mats.concrete,0xe1dfd5,-14.28+s*2.6,.083,3.4,.13,.17,68)
-      for(let k=0;k<15;k++) add(shrub,m.hedge,0xa9c590,-8.95,.53,s*(k*1.04+.6),1.25,1.19,1.22)
+      add(cube,mats.concrete,0xe1dfd5,-14.28+s*2.6,.083,27.88,.13,.17,19.04)
+      for(let k=3;k<15;k++) add(shrub,m.hedge,0xa9c590,-7.95,.53,s*(k*1.04+.6),1.25,1.19,1.22)
     }
     const west=face(-5.78,0,-Math.PI/2)
     for(const side of [-1,1]){
@@ -126,13 +126,19 @@ export function phaseOne(model:THREE.Group,office:boolean,m:Materials,
       block((x0+x1)/2,(z0+z1)/2,w,d)
     }
     const aisle=-12.92
-    // Two adjoining octagonal galleries open onto this bridge at every level.
+    // 两个天井共用一座横桥。首层南北贯通，东西向接科学楼短梯。
+    const paving=new THREE.Mesh(boxGeometryWorldUV(22.78,.04,5.1,1.7),m.pavers)
+    paving.position.set(-5.95,.008,-18.87)
+    paving.receiveShadow=true
+    model.add(paving)
     for(let j=1;j<=6;j++){
       const h=j*pitch
       tile(-5.1,h-.16,-18.87,24.48,.32,5.1)
       add(cube,mats.metal,0xa4382d,-5.1,h-.49,-20.86,24.48,.095,.095)
       for(const x of [-16,-12,-8,-4,0,4])
         add(cube,m.lampGlow,white,x,h-.37,-18.87,.62,.075,.62)
+      for(const x of [-17.1,-10.3,.1,6.89])
+        tile(x,h-.38,-18.87,.44,.44,5.1)
     }
     for(const x of [-17.1,-10.3,.1,6.89]) for(const z of [-21.19,-16.55]){
       tile(x,11.25,z,.44,22.5,.44)
@@ -180,10 +186,13 @@ export function phaseOne(model:THREE.Group,office:boolean,m:Materials,
     const gold=new THREE.MeshStandardMaterial({map:lettering,alphaTest:.38,emissive:0x795017,roughness:.39})
     for(const [north,south] of yards){
       const cx=-5.1,cz=(north+south)/2,half=(south-north)/2
-      const dx=9.89,dz=half-2.35,cut=3.44
-      const rim=[[-dx+cut,-dz],[dx-cut,-dz],[dx,-dz+cut],[dx,dz-cut],[dx-cut,dz],[-dx+cut,dz],[-dx,dz-cut],[-dx,-dz+cut]]
+      // 相邻一侧直接以桥面作回廊，避免桥两旁再叠一条走道。
+      const dx=9.89,cut=3.44
+      const lo=-half+(north===-16.32?0:2.35),hi=half-(south===-21.42?0:2.35)
+      const rim=[[-dx+cut,lo],[dx-cut,lo],[dx,lo+cut],[dx,hi-cut],[dx-cut,hi],[-dx+cut,hi],[-dx,hi-cut],[-dx,lo+cut]]
       const slab=new THREE.Shape([[-12.24,-half],[12.24,-half],[12.24,half],[-12.24,half]].map(([x,z])=>new THREE.Vector2(x,-z)))
-      slab.holes.push(new THREE.Path(rim.map(([x,z])=>new THREE.Vector2(x,-z))))
+      // Leave a narrow edge beneath the parapet so the hole stays inside the slab.
+      slab.holes.push(new THREE.Path(rim.map(([x,z])=>new THREE.Vector2(x,THREE.MathUtils.clamp(-z,-half+.04,half-.04)))))
       const deck=new THREE.ExtrudeGeometry(slab,{depth:.24,bevelEnabled:false}).rotateX(-Math.PI/2)
       for(let level=1;level<=6;level++){
         const y=level*pitch
@@ -191,6 +200,14 @@ export function phaseOne(model:THREE.Group,office:boolean,m:Materials,
         for(const [i,[x,z]] of rim.entries()){
           const [u,v]=rim[(i+1)%8],len=Math.hypot(u-x,v-z),angle=Math.atan2(z-v,u-x)
           const edge=face(cx+(x+u)/2,cz+(z+v)/2,angle)
+          const bridge=(i===0 && north===-16.32)||(i===4 && south===-21.42)
+          if(bridge && level<6){
+            edge(0,y-.04,0,len+.09,.69,.22)
+            for(const h of [.4,1.17]) edge(0,y+h,0,len,.061,.061,dark)
+            const count=Math.ceil(len/.145)
+            for(let k=0;k<=count;k++) edge(len*(k/count-.5),y+.75,0,.03,.9,.03,dark)
+            continue
+          }
           edge(0,y+.25,0,len+.09,1.36,.2)
           if(level===6) continue
           edge(0,y+1.205,0,len+.04,.066,.078,steel)

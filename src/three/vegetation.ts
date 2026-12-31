@@ -24,7 +24,7 @@ import {
   SCIENCE_TERRACE_STAIRS_PX,
   TEACH1_STAIRS_PX, TEACH1_PODIUM_Y,
   SENIOR_Y,
-  SENIOR_RAMP,
+  seniorBank, SENIOR_ENTRY,
   westRoadY, courtGround,
 } from '../data/terrain'
 
@@ -199,20 +199,9 @@ function createBroadleafForest(group: THREE.Group, colliders: THREE.Box3[], mate
       base: SENIOR_Y,
     })
   }
-  for (const [px, py] of [
-    [390, 1024],
-    [409, 1048],
-    [428, 1024],
-    [386, 1048],
-    [424, 1048],
-  ]) {
-    trees.push({
-      px,
-      py,
-      trunkHeight: 3.45 + 0.56 * Math.sin(px),
-      canopyRadius: 3.48 + 0.68 * Math.cos(px),
-      base: SENIOR_Y,
-    })
+  for(const [px,py] of [[389,1024],[407,1024],[423,1024],[436,1024],
+    [386,1049],[406,1050],[418,1049],[431,1049],[387,1067],[389,1092],[391,1111],[409,1116],[433,1107],[423,1061],[433,1077]]){
+    trees.push({px,py,base:seniorBank(px,py),trunkHeight:4.2,canopyRadius:3.45+.38*Math.cos(px)})
   }
   for (const side of [-1, 1]) {
     for (let i = -2; i <= 2; i++) {
@@ -319,7 +308,7 @@ function createBroadleafForest(group: THREE.Group, colliders: THREE.Box3[], mate
     shades.setMatrixAt(index, dummy.matrix)
     if (
       (tree.px >= 214 && tree.px <= 286 && tree.py > 760 && tree.py < 880) ||
-      (tree.py === 1058 && tree.px < SENIOR_RAMP.x)
+      (tree.py === 1058 && tree.px < SENIOR_ENTRY.x)
     ) {
       const bed = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.8, 0.16, 16), materials.slabConcrete)
       bed.position.set(world.x, base + 0.09, world.z)

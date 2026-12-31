@@ -109,9 +109,50 @@ export const SCIENCE_STEPS = { flights:4, perFlight:14, rise:.14, landing:.68 }
 export const SCIENCE_TERRACE_Y = SCIENCE_STEPS.flights*SCIENCE_STEPS.perFlight*SCIENCE_STEPS.rise
 export const LINK_STEPS={count:5,rise:.14}
 export const TEACH1_PODIUM_Y = SCIENCE_TERRACE_Y - LINK_STEPS.count*LINK_STEPS.rise
-// 从广场向西经医务室上坡。坡度根据照片估算，顶端接高一南翼的台地。
+// 医务室旁主梯从东向西。地图坐标与踏步标高供模型和漫游共用。
 export const SENIOR_Y = TEACH1_PODIUM_Y
-export const SENIOR_RAMP = { x: 382, y: 1029, w: 56, h: 14 }
+export const SENIOR_ENTRY = { x:382,y:1029,w:56,h:14 }
+export const SENIOR_GARDEN = {
+  path:{x:393,y:1043,w:4,h:9},
+  court:{x:386,y:1052,w:17,h:13},
+  terrace:{x:394,y:1069,w:33,h:45},
+  side:{x:427,y:1083,w:11,h:7},
+  terraceLevel:SENIOR_Y/4,
+  level:SENIOR_Y*.75,
+}
+// 连续的种植坡面也用于树木和苏铁落地。
+export function seniorBank(x:number,y:number){
+  const upper=SENIOR_GARDEN.level-.18,lower=SENIOR_GARDEN.terraceLevel-.105
+  if(y<1029) return 7.02-(x-382)*(7.02-.42)/56
+  if(y>=1114) return 1.15
+  if(y>=1069 && x<394) return lower
+  if(x<=403) return y<1052 && x<393 ? upper+(393-x)*(7.02-upper)/11 : upper
+  if(x<=427) return upper+(lower-upper)*(x-403)/24
+  return lower+(.42-lower)*(x-427)/11
+}
+// Both approaches start on the plaza. The two pavilions sit at the first and third landing heights.
+function stairSections(r:typeof SENIOR_ENTRY,flights:number,landing:number){
+  const run=(r.w-landing*(flights-1))/flights
+  const sections=[]
+  for(let i=0;i<flights;i++){
+    const west=r.x+(flights-i-1)*(run+landing)
+    const base=i*SENIOR_Y/4,level=(i+1)*SENIOR_Y/4
+    sections.push({x:west,y:r.y,w:run,h:r.h,base,level,landing:false})
+    if(i<flights-1) sections.push({x:west-landing,y:r.y,w:landing,h:r.h,base:level,level,landing:true})
+  }
+  return sections
+}
+export const SENIOR_SECTIONS=[
+  ...stairSections(SENIOR_ENTRY,4,4),
+  ...stairSections(SENIOR_GARDEN.side,1,0),
+]
+export const SENIOR_TREADS=SENIOR_SECTIONS.flatMap(section=>{
+  if(section.landing) return [section]
+  const {x,w,base,level}=section
+  return Array.from({length:12},(_,i)=>({
+    ...section,x:x+w*(11-i)/12,w:w/12,level:base+(level-base)*(i+1)/12,
+  }))
+})
 export const SENIOR_STAIRS = { x: 221, y: 1123, w: 21, h: 38 }
 export const SENIOR_DECKS = [
   { x: 108, y: 874, w: 42, h: 86 },
@@ -123,10 +164,14 @@ export const SENIOR_DECKS = [
 ]
 
 export function seniorHeight(px: number, py: number) {
-  const r = SENIOR_RAMP,
-    s = SENIOR_STAIRS
-  if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h) {
-    return (SENIOR_Y * (r.x + r.w - px)) / r.w
+  const s=SENIOR_STAIRS
+  if(px>=SENIOR_ENTRY.x && py>=SENIOR_ENTRY.y && py<=SENIOR_GARDEN.terrace.y+SENIOR_GARDEN.terrace.h){
+    for(const t of SENIOR_TREADS)
+      if(px>=t.x && px<=t.x+t.w+1e-8 && py>=t.y && py<=t.y+t.h) return t.level
+    const {path,court,level,terrace,terraceLevel}=SENIOR_GARDEN
+    if(px>=terrace.x && px<=terrace.x+terrace.w && py>=terrace.y && py<=terrace.y+terrace.h) return terraceLevel
+    for(const t of [path,court])
+      if(px>=t.x && px<=t.x+t.w && py>=t.y && py<=t.y+t.h) return level
   }
   if (px >= s.x && px <= s.x + s.w && py >= s.y && py <= s.y + s.h) {
     return (SENIOR_Y * (s.y + s.h - py)) / s.h
@@ -205,14 +250,22 @@ export const LIBRARY_TERRACE = ADMIN_BASE + ADMIN_FIRST_STOREY
 export function westRoadY(py:number){
   return LIBRARY_TERRACE+(TEACH1_PODIUM_Y-LIBRARY_TERRACE)*Math.min(1,Math.max(0,(py-645)/85))
 }
+// 西北门内先上短坡，再沿球场向南缓升，末段在球场西南角收平。
+export const westGrades = [[142,0],[205,2.12],[402,2.55],[486,LIBRARY_TERRACE],[505,LIBRARY_TERRACE]] as const
+export function gateRoadY(y:number){
+  for(let i=1;i<westGrades.length;i++){
+    const [a,h]=westGrades[i-1],[b,k]=westGrades[i]
+    if(y<=b) return h+(k-h)*Math.max(0,(y-a)/(b-a))
+  }
+  return LIBRARY_TERRACE
+}
 export const courtPads = [
-  // 体育馆西边的平台经器材区接通图书馆。东边只抬高三号楼所在的地块。
-  [140,440,108,470], [140,383,470,505], [640,790,237,376],
+  // 体育馆西边的平台经器材区接通图书馆。
+  [174,440,108,142], [140,440,142,470], [140,383,470,505],
   [105,217,505,645], [217,360,505,670], [360,383,505,516], [360,383,530,540], [360,394,540,650],
 ] as const
 export const courtRamps = [
   {x0:360,x1:430,y0:516,y1:530,axis:'x'},
-  {x0:644,x1:665,y0:376,y1:411,axis:'y'},
 ] as const
 export function courtRampY(x:number,y:number,r:typeof courtRamps[number]){
   return LIBRARY_TERRACE*(r.axis==='x'?(r.x1-x)/(r.x1-r.x0):(r.y1-y)/(r.y1-r.y0))
@@ -224,7 +277,27 @@ export const courtSteps = Array.from({length:32},(_,i)=>{
   const x1=419-i-flight*2
   return {x1,x0:x1-(landing?3:1),height:LIBRARY_TERRACE*(i-flight+(landing?0:1))/30}
 })
+// 4号宿舍西侧直行钢梯。两段之间保留 1.53 米水平休息平台。
+export const gateStairs = {
+  west:165.5, east:170, south:142, count:12,
+  flights:[
+    {start:113,end:123,base:0},
+    {start:127.5,end:137.5,base:LIBRARY_TERRACE/2},
+  ],
+} as const
+export const gateRise=LIBRARY_TERRACE/(2*gateStairs.count)
+function gateStairHeight(x:number,y:number){
+  const s=gateStairs
+  if(x<s.west || x>s.east || y<s.flights[0].start) return 0
+  for(const {start,end,base} of s.flights){
+    if(y<start) return base
+    if(y<end) return base+gateRise*(1+Math.floor((y-start)*s.count/(end-start)))
+  }
+  return LIBRARY_TERRACE
+}
 export function courtGround(x:number,y:number){
+  if(y<gateStairs.south && x<174) return gateStairHeight(x,y)
+  if(x>=103 && x<140 && y>=142 && y<=505) return gateRoadY(y)
   for(const [x0,x1,y0,y1] of courtPads)
     if(x>=x0 && x<=x1 && y>=y0 && y<=y1) return LIBRARY_TERRACE
   for(const r of courtRamps)
@@ -358,9 +431,10 @@ CENTRAL_PODIUM_SPECS.push({
 })
 
 export function groundHeightAtMap(px: number, py: number): number {
+  if(px>=105 && px<164 && py>=645 && py<=730) return TEACH1_PODIUM_Y
   if(px>=105 && px<=179 && py>=645 && py<=874) return westRoadY(py)
   if(px>=281 && px<=286 && py>=815 && py<=830) return SENIOR_Y+(px-281)*LINK_STEPS.rise
-  if (py >= SENIOR_DECKS[0].y && px <= SENIOR_RAMP.x + SENIOR_RAMP.w) {
+  if (py >= SENIOR_DECKS[0].y && px <= SENIOR_ENTRY.x + SENIOR_ENTRY.w) {
     const height = seniorHeight(px, py)
     if (height > 0) return height
   }
