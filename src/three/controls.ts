@@ -12,6 +12,7 @@ export interface WalkControlsOptions {
   domElement: HTMLElement
   colliders: THREE.Box3[]
   spawn: { x: number; z: number; yaw: number }
+  canVisit?: (x: number, z: number) => boolean
   bounds: WalkBounds
   /** 地面高度（世界坐标），不传则按 0 处理 */
   heightAt?: (x: number, z: number, previous?: number) => number
@@ -38,6 +39,7 @@ export class WalkControls {
   private readonly domElement: HTMLElement
   private readonly colliders: THREE.Box3[]
   private readonly spawn: { x: number; z: number; yaw: number }
+  private readonly canVisit?: WalkControlsOptions['canVisit']
   private readonly bounds: WalkBounds
   private readonly heightAt?: WalkControlsOptions["heightAt"]
   private readonly onLockChange?: (locked: boolean) => void
@@ -59,6 +61,7 @@ export class WalkControls {
     this.domElement = options.domElement
     this.colliders = options.colliders
     this.spawn = { ...options.spawn }
+    this.canVisit = options.canVisit
     this.bounds = options.bounds
     this.heightAt = options.heightAt
     this.onLockChange = options.onLockChange
@@ -231,6 +234,7 @@ export class WalkControls {
     if (x < this.bounds.minX || x > this.bounds.maxX || z < this.bounds.minZ || z > this.bounds.maxZ) {
       return false
     }
+    if (this.canVisit && !this.canVisit(x, z)) return false
     const nextGround = this.groundAt(x, z, currentGround)
     if (nextGround - currentGround > MAX_STEP_UP) return false
     if (currentGround - nextGround > MAX_DROP) return false

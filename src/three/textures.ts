@@ -546,15 +546,31 @@ export function createFootballFieldTexture(): THREE.CanvasTexture {
   }
 
   // Patchy grass in the anniversary footage, including the more worn goal mouths.
-  const pixels = c.getImageData(0,0,W,H)
-  for(let y=0;y<H;y++) for(let x=0;x<W;x++){
-    const p=(y*W+x)*4
-    const wear=Math.exp(-((x-W*.5)**2/15000+Math.min(y,H-y)**2/6500))
-    const mottle=Math.sin(x*.022+Math.sin(y*.031))*Math.sin(y*.014)+.35*Math.sin((x+y)*.061)
-    const grain=(rng()-.5)*44+Math.sin(y*.15+x*.23)*5
-    pixels.data[p] += grain+16*mottle+wear*37
-    pixels.data[p+1] += grain+4*mottle+5
-    pixels.data[p+2] += grain*.74+6*mottle+wear*14
+  const pixels = c.getImageData(0, 0, W, H)
+  const rgb = pixels.data
+  // 按行列拆分指数和正弦和角公式，避免对 160 万个像素反复求三角函数。
+  const column = (fn: (x: number) => number) => Float64Array.from({ length: W }, (_, x) => fn(x))
+  const wearX = column(x => Math.exp(-((x - W * .5) ** 2) / 15000))
+  const sinX = column(x => Math.sin(x * .022))
+  const cosX = column(x => Math.cos(x * .022))
+  const grainSin = column(x => Math.sin(x * .23))
+  const grainCos = column(x => Math.cos(x * .23))
+  const diagonal = Float64Array.from({ length: W + H }, (_, i) => .35 * Math.sin(i * .061))
+  for (let y = 0; y < H; y++) {
+    const wearY = Math.exp(-(Math.min(y, H - y) ** 2) / 6500)
+    const phase = Math.sin(y * .031)
+    const sinY = Math.sin(phase) * Math.sin(y * .014)
+    const cosY = Math.cos(phase) * Math.sin(y * .014)
+    const grainA = Math.sin(y * .15) * 5
+    const grainB = Math.cos(y * .15) * 5
+    for (let x = 0, p = y * W * 4; x < W; x++, p += 4) {
+      const wear = wearX[x] * wearY
+      const mottle = sinX[x] * cosY + cosX[x] * sinY + diagonal[x + y]
+      const grain = (rng() - .5) * 44 + grainA * grainCos[x] + grainB * grainSin[x]
+      rgb[p] += grain + 16 * mottle + wear * 37
+      rgb[p + 1] += grain + 4 * mottle + 5
+      rgb[p + 2] += grain * .74 + 6 * mottle + wear * 14
+    }
   }
   c.putImageData(pixels,0,0)
   // 标志线：0.12m 宽，尽量落在真实 105×68m 边线位置。
@@ -685,15 +701,27 @@ export interface TextTextureOptions {
   padding?: number
 }
 
-/** 生成横向文字贴图（透明背景或纯色背景） */
+const textTextureCache = new Map<string, THREE.CanvasTexture>()
+let textProbe: CanvasRenderingContext2D | null = null
+
+/** 生成横向文字贴图（透明背景或纯色背景）。相同文字和样式复用同一张贴图。 */
 export function createTextTexture(text: string, options: TextTextureOptions = {}): THREE.CanvasTexture {
   const height = options.height ?? 256
   const fontFamily = options.fontFamily ?? '"Microsoft YaHei", "PingFang SC", "Noto Sans SC", "SimHei", sans-serif'
   const weight = options.weight ?? 800
   const padding = options.padding ?? 24
+  const color = options.color ?? '#ffffff'
+  const cacheKey = [text, height, fontFamily, weight, padding, color,
+    options.background ?? '', options.stroke ?? '', options.border ?? '', options.maxWidth ?? ''].join('\u0001')
+  const cached = textTextureCache.get(cacheKey)
+  if (cached) return cached
   // 先测量文字宽度，决定画布宽度
-  const probe = document.createElement('canvas').getContext('2d')
-  if (!probe) throw new Error('2D canvas unavailable')
+  if (!textProbe) {
+    const canvas = document.createElement('canvas')
+    textProbe = canvas.getContext('2d')
+    if (!textProbe) throw new Error('2D canvas unavailable')
+  }
+  const probe = textProbe
   const probeFont = `${weight} ${Math.round(height * 0.7)}px ${fontFamily}`
   probe.font = probeFont
   const textWidth = Math.ceil(probe.measureText(text).width)
@@ -725,11 +753,12 @@ export function createTextTexture(text: string, options: TextTextureOptions = {}
     c.lineWidth = Math.max(3, fontSize * 0.07)
     c.strokeText(text, width / 2, height / 2 + fontSize * 0.04)
   }
-  c.fillStyle = options.color ?? '#ffffff'
+  c.fillStyle = color
   c.fillText(text, width / 2, height / 2 + fontSize * 0.04)
   const texture = canvasTexture(canvas, true)
   texture.wrapS = THREE.ClampToEdgeWrapping
   texture.wrapT = THREE.ClampToEdgeWrapping
+  textTextureCache.set(cacheKey, texture)
   return texture
 }
 

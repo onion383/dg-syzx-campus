@@ -1,13 +1,11 @@
 import { gateApproach, MAP } from '../data/campus'
 import * as THREE from 'three'
-import { assetUrl, mulberry32 } from './textures'
+import { mulberry32 } from './textures'
 import type { Materials } from './materials'
 
 // Gate-local geometry uses the opening centre as the origin. Positive X is
 // the observer's right when standing outside the school.
-export function finishGate(model: THREE.Group, m: Materials, manager: THREE.LoadingManager, colliders: THREE.Box3[]) {
-  const probe = new THREE.TextureLoader(manager).load(assetUrl('reflections/se-gate.webp'))
-  probe.colorSpace = THREE.SRGBColorSpace
+export function finishGate(model: THREE.Group, m: Materials, probe: THREE.Texture, colliders: THREE.Box3[]) {
   const glazing = new THREE.MeshStandardMaterial({map:probe,metalness:.32,roughness:.18})
   glazing.onBeforeCompile = shader => {
     const vars='varying vec3 gateView, gatePoint, gateNormal;\n'

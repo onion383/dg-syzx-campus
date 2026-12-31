@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { gateApproach } from './data/campus'
 import Minimap from './components/Minimap.vue'
 import TouchPad from './components/TouchPad.vue'
-import { CampusExperience, type PlayerMapPose } from './three/experience'
+import { CampusExperience, type LoadingStage, type PlayerMapPose } from './three/experience'
 import './styles/app.css'
 
 type Status = 'loading' | 'ready' | 'error'
@@ -20,8 +20,10 @@ const location = ref('东南门')
 const errorMessage = ref('')
 const progressLoaded = ref(0)
 const progressTotal = ref(0)
+const loadingStage = ref<LoadingStage>('download')
 const pose = ref<PlayerMapPose | null>(null)
 const destination = ref('')
+const waitingForPlace = ref(false)
 const anniversary = ref(false)
 const viewpoints = [
   { name: '东南门 · 门卫室', x: 519, y: gateApproach.end + 31, yaw: -.69, pitch: .085 },
@@ -77,22 +79,43 @@ const viewpoints = [
 let experience: CampusExperience | null = null
 let errorTimer: number | undefined
 
+// 下载占 0–78%，编译着色器 88%，首帧绘制 96%；进度条与阶段文案同步。
 const progressPercent = computed(() => {
   if (status.value === 'ready') return 100
+  if (loadingStage.value === 'first-frame') return 96
+  if (loadingStage.value === 'compile') return 88
   if (progressTotal.value <= 0) return 0
-  return Math.min(99, Math.round((progressLoaded.value / progressTotal.value) * 100))
+  return Math.min(78, Math.round((progressLoaded.value / progressTotal.value) * 78))
+})
+
+const loadingText = computed(() => {
+  if (loadingStage.value === 'compile') return '素材已就绪，正在编译场景着色器…'
+  if (loadingStage.value === 'first-frame') return '正在生成首帧画面…'
+  return '正在布置校园、加载贴图和天空…'
 })
 
 onMounted(() => {
+  // 先让加载界面完成首帧绘制，再开始同步构建 3D 场景，避免白屏等待。
+  requestAnimationFrame(() => setTimeout(initExperience, 0))
+})
+
+function initExperience(): void {
   if (!container.value) return
   try {
     experience = new CampusExperience(container.value, {
+      onZoneLoaded: () => {
+        if (anniversary.value) experience?.setGymAnniversary(true)
+        updateDestination()
+      },
       onReady: () => {
         status.value = 'ready'
       },
       onProgress: (loaded, total) => {
         progressLoaded.value = loaded
         progressTotal.value = total
+      },
+      onStage: (stage) => {
+        loadingStage.value = stage
       },
       onLockChange: (value) => {
         locked.value = value
@@ -117,7 +140,7 @@ onMounted(() => {
     errorMessage.value =
       '无法初始化 WebGL 渲染器。请使用支持 WebGL 2 的桌面浏览器（建议 Chrome / Edge），并确认已启用硬件加速。'
   }
-})
+}
 
 onBeforeUnmount(() => {
   if (errorTimer !== undefined) window.clearTimeout(errorTimer)
@@ -135,6 +158,17 @@ function showError(message: string): void {
     if (errorMessage.value === message) errorMessage.value = ''
   }, 5000)
 }
+
+function updateDestination() {
+  const place = viewpoints.find(p => p.name === destination.value)
+  waitingForPlace.value = !!place && !experience?.canVisit(place.x, place.y)
+}
+
+watch(destination, () => {
+  const place = viewpoints.find(p => p.name === destination.value)
+  if (place) experience?.prepareDestination(place.x, place.y)
+  updateDestination()
+})
 
 function enter(): void {
   const place = viewpoints.find(p => p.name === destination.value)
@@ -227,7 +261,7 @@ function exitTour(): void {
           沿主干道走过中心雕塑，或直接到教学楼中庭看看。按 Esc 可以切换地点。当前开放校园外景。
         </p>
         <p v-else class="lead">
-          正在布置校园、加载贴图和天空… <span class="progress-number">{{ progressPercent }}%</span>
+          {{ loadingText }} <span class="progress-number">{{ progressPercent }}%</span>
         </p>
 
         <div v-if="status === 'loading'" class="progress" aria-hidden="true">
@@ -256,7 +290,7 @@ function exitTour(): void {
           <li><kbd>回校门 / 退出</kbd><span>重置或暂停漫游</span></li>
         </ul>
 
-        <label v-if="status==='ready'" class="destination">
+        <label class="destination">
           出发地点
           <select v-model="destination">
             <option value="">{{ started ? '当前位置' : '东南门' }}</option>
@@ -268,8 +302,8 @@ function exitTour(): void {
             体育馆 · 三十周年校庆布置
             <input v-model="anniversary" type="checkbox" @change="experience?.setGymAnniversary(anniversary)" />
           </label>
-          <button class="enter-button" :disabled="status !== 'ready'" type="button" @click="enter">
-          <span>{{ destination ? '前往所选地点' : started ? '继续漫游' : '进入校园' }}</span>
+          <button class="enter-button" :disabled="status !== 'ready' || waitingForPlace" type="button" @click="enter">
+          <span>{{ waitingForPlace ? '正在加载所选地点…' : destination ? '前往所选地点' : started ? '继续漫游' : '进入校园' }}</span>
           <span class="arrow" aria-hidden="true">→</span>
         </button>
 

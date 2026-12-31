@@ -998,11 +998,6 @@ export function buildGrounds(root: THREE.Group, colliders: THREE.Box3[], materia
   }
   addSolidBox(group, streetEdge, streetEdge+.1, north, south, lowY, 0, materials.slabConcrete)
   addPaths(group, materials)
-  buildTrackComplex(group, colliders, materials)
-  addBasketballArea(group, materials, basketballArea, true, LIBRARY_TERRACE, colliders)
-  addBasketballArea(group, materials, smallCourtsArea, false, LIBRARY_TERRACE, colliders)
-
-  addTennisCourt(group, materials)
   addPond(group, colliders, materials)
   addGardenDetails(group, materials)
   addTeach1Foundation(group, materials)
@@ -1011,4 +1006,15 @@ export function buildGrounds(root: THREE.Group, colliders: THREE.Box3[], materia
   addScienceTerraceGarden(group, colliders, materials)
   addTerraceLawnSlopes(group, colliders, materials)
   addCentralPodiums(group, materials)
+}
+
+export function buildSports(root: THREE.Group, colliders: THREE.Box3[], materials: Materials) {
+  const group = new THREE.Group()
+  group.name = 'sports'
+  root.add(group)
+  buildTrackComplex(group, colliders, materials)
+  addBasketballArea(group, materials, basketballArea, true, LIBRARY_TERRACE, colliders)
+  addBasketballArea(group, materials, smallCourtsArea, false, LIBRARY_TERRACE, colliders)
+
+  addTennisCourt(group, materials)
 }

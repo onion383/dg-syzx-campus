@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>东莞实验中学 · 校园外景对比</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101a1e;color:#e9ede9;font:15px/1.6 "Microsoft YaHei",sans-serif}
+main{width:min(1120px,94%);margin:3vh auto}header,nav,footer{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+header,footer{justify-content:space-between}h1{font-size:clamp(20px,3vw,30px);margin:.5em 0}
+span,p{color:#a3b5b8}button{background:#203137;color:#cddad7;border-radius:8px;padding:8px 15px;font:inherit;cursor:pointer;border:0}
+button[aria-pressed=true]{background:#eaca8a;color:#13232b}button:hover{box-shadow:inset 0 0 0 1px #eaca8a}
+figure{position:relative;margin:18px 0 10px;aspect-ratio:1360/820;overflow:hidden;border-radius:12px}
+img,input,div{position:absolute;inset:0;width:100%;height:100%}
+#before{clip-path:inset(0 calc(100% - var(--split)) 0 0)}div{left:var(--split);width:2px;background:#ffdf9a;pointer-events:none}
+div:after{content:'↔';background:#ffdf9a;color:#17252a;position:absolute;top:50%;left:1px;transform:translate(-50%,-50%);border-radius:50%;width:38px;line-height:38px;text-align:center;font-size:22px}
+input{margin:0;opacity:0;cursor:ew-resize}figure:focus-within{outline:2px solid #ffdf9a}footer{font-size:14px}p{font-size:13px}
+</style>
+<main>
+<header><h1>东莞实验中学 · 校园外景</h1><span>同机位实机截图　/　拖动分隔线对比</span></header>
+<nav aria-label="场景"></nav>
+<figure style="--split:38%">
+<img id="after" alt="优化后"><img id="before" alt="优化前">
+<div></div><input type="range" aria-label="优化前画面占比" min="0" max="100" value="38">
+</figure>
+<footer><b>优化前</b><span id="caption"></span><b>优化后</b></footer>
+<p>截图来自本地 WebGL 场景。为便于核对细节，部分镜头使用较窄视角，隐藏了漫游界面。建筑尺寸、连桥和绿化为照片估算。</p>
+</main>
+<script>
+const scenes=[
+ ['court','高一中庭','走廊栏杆、层间阴影和连桥'],
+ ['room','教室窗前','窗后视差、玻璃反射与窗帘'],
+ ['dorm','学生宿舍','晾衣、栏板与空调'],
+ ['tower','饭堂与高层宿舍','玻璃幕墙、阳台和分户墙'],
+ ['school','教学区','墙面、窗扇和走廊灯具'],
+ ['plaza','中心广场','雕塑、铺地与停车带'],
+ ['entry','入口方向','路牌、行道树和远处楼群'],
+ ['metal','雕塑近景','斜切立柱、金属飘带与基座']
+]
+const get=s=>document.querySelector(s)
+for(const [id,name,caption] of scenes){
+ const button=document.createElement('button')
+ button.textContent=name
+ button.onclick=()=>{
+  document.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===button)))
+  get('#caption').textContent=caption
+  for(const key of ['before','after']) get('#'+key).src='screenshots/realism/'+id+'-'+key+'.png'
+ }
+ get('nav').append(button)
+}
+get('input').oninput=e=>get('figure').style.setProperty('--split',e.target.value+'%')
+get('button').click()
+</script>
+</html>

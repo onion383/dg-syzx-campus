@@ -2,19 +2,13 @@ import * as THREE from 'three'
 import { track as stadium } from '../data/campus'
 import {
   assetUrl,
-  createBasketballCourtTexture,
   createCurtainTexture,
-  createFootballFieldTexture,
   createGlassCurtainTexture,
   createHedgeTexture,
   createLeafClusterTexture,
-  createRedConcreteTextures,
   createSoftShadowTexture,
-  createStonePaintTextures,
-  createTennisCourtTexture,
-  createTileTextures,
-  createTrackTextures,
   createTrackWallTexture,
+  loadTextureWithRetry,
 } from './textures'
 
 export interface Materials {
@@ -90,7 +84,8 @@ function loadPbr(
   aoMap: THREE.Texture
 } {
   const load = (name: string, srgb: boolean): THREE.Texture => {
-    const texture = loader.load(assetUrl(`textures/${folder}/${name}.jpg`))
+    const fallback = name === 'normal' ? 'rgb(128,128,255)' : '#ffffff'
+    const texture = loadTextureWithRetry(loader.manager, assetUrl(`textures/${folder}/${name}.jpg`), fallback)
     texture.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace
     texture.wrapS = THREE.RepeatWrapping
     texture.wrapT = THREE.RepeatWrapping
@@ -130,6 +125,30 @@ function setAnisotropy(texture: THREE.Texture, anisotropy: number): void {
   texture.needsUpdate = true
 }
 
+// 与 scripts/bake-textures.mjs 的文件名一致。凹凸贴图使用线性数据。
+function baked(loader: THREE.TextureLoader, name: string, anisotropy: number) {
+  const texture = loadTextureWithRetry(
+    loader.manager,
+    assetUrl('textures/baked/' + name + '.png'),
+    name.endsWith('-bump') ? '#808080' : '#ffffff',
+  )
+  texture.colorSpace = name.endsWith('-bump') ? THREE.NoColorSpace : THREE.SRGBColorSpace
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping
+  texture.anisotropy = anisotropy
+  return texture
+}
+
+export function loadSportsTextures(materials: Materials, manager: THREE.LoadingManager) {
+  const loader = new THREE.TextureLoader(manager)
+  const load = (name: string) => baked(loader, name, materials.grass.map!.anisotropy)
+  materials.track.map = load('track')
+  materials.track.bumpMap = load('track-bump')
+  materials.basketball.map = load('basketball')
+  materials.basketballHalf.map = load('half')
+  materials.tennis.map = load('tennis')
+  materials.football.map = load('football')
+}
+
 export function createMaterials(manager: THREE.LoadingManager, maxAnisotropy: number): Materials {
   const anisotropy = Math.min(8, maxAnisotropy || 8)
   const loader = new THREE.TextureLoader(manager)
@@ -141,18 +160,16 @@ export function createMaterials(manager: THREE.LoadingManager, maxAnisotropy: nu
   const pavers = pbrMaterial(loader, 'pavers', anisotropy, { color: 0xcbd5e3 })
   const asphalt = pbrMaterial(loader, 'asphalt', anisotropy, { color: 0xbcbcbc })
   // 广场砖：用石材铺装的颗粒纹理 + 暖灰色调，接近照片里的红灰混铺
-  const brick = pbrMaterial(loader, 'pavers', anisotropy, { color: 0xd8d7d2 })
+  const brick = pavers.clone()
+  brick.color.setHex(0xd8d7d2)
   const concrete = new THREE.MeshStandardMaterial({ color: 0x8f8d87, roughness: 0.95, metalness: 0 })
   const wood = pbrMaterial(loader, 'planks', anisotropy, { color: 0xd8c2a4 })
   const turf = new THREE.MeshStandardMaterial({ color: 0x4b7d3a, roughness: 0.95, metalness: 0 })
 
   // 白色小瓷砖
-  const tileTextures = createTileTextures()
-  setAnisotropy(tileTextures.map, anisotropy)
-  setAnisotropy(tileTextures.bump, anisotropy)
   const tile = new THREE.MeshStandardMaterial({
-    map: tileTextures.map,
-    bumpMap: tileTextures.bump,
+    map: baked(loader, 'tile', anisotropy),
+    bumpMap: baked(loader, 'tile-bump', anisotropy),
     bumpScale: 0.085,
     color: 0xe6e3dc,
     roughness: 0.46,
@@ -161,12 +178,9 @@ export function createMaterials(manager: THREE.LoadingManager, maxAnisotropy: nu
   })
 
   // 米黄色石漆
-  const stoneTextures = createStonePaintTextures()
-  setAnisotropy(stoneTextures.map, anisotropy)
-  setAnisotropy(stoneTextures.bump, anisotropy)
   const stonePaint = new THREE.MeshStandardMaterial({
-    map: stoneTextures.map,
-    bumpMap: stoneTextures.bump,
+    map: baked(loader, 'stone', anisotropy),
+    bumpMap: baked(loader, 'stone-bump', anisotropy),
     bumpScale: 0.14,
     color: 0xf1eade,
     roughness: 0.94,
@@ -183,12 +197,7 @@ export function createMaterials(manager: THREE.LoadingManager, maxAnisotropy: nu
     envMapIntensity: 1.15,
   })
 
-  const trackTextures = createTrackTextures()
-  setAnisotropy(trackTextures.map, anisotropy)
-  setAnisotropy(trackTextures.bump, anisotropy)
   const track = new THREE.MeshStandardMaterial({
-    map: trackTextures.map,
-    bumpMap: trackTextures.bump,
     bumpScale: 0.7,
     roughness: 0.94,
     metalness: 0,
@@ -230,31 +239,11 @@ export function createMaterials(manager: THREE.LoadingManager, maxAnisotropy: nu
   const standMaroon = new THREE.MeshStandardMaterial({ color: 0x7a3530, roughness: 0.9, metalness: 0 })
   const trackScreen = new THREE.MeshStandardMaterial({ color: 0x1f725d, roughness: 0.88, metalness: 0 })
 
-  const redTextures = createRedConcreteTextures()
-  setAnisotropy(redTextures.map, anisotropy)
-  setAnisotropy(redTextures.bump, anisotropy)
-  const redConcrete = new THREE.MeshStandardMaterial({
-    map: redTextures.map,
-    bumpMap: redTextures.bump,
-    bumpScale: 0.35,
-    roughness: 0.86,
-    metalness: 0,
-    envMapIntensity: 0.25,
-  })
-
-  const bbFull = createBasketballCourtTexture(false)
-  const bbHalf = createBasketballCourtTexture(true)
-  const tennisTex = createTennisCourtTexture()
-  const footballTex = createFootballFieldTexture()
-  setAnisotropy(bbFull, anisotropy)
-  setAnisotropy(bbHalf, anisotropy)
-  setAnisotropy(tennisTex, anisotropy)
-  setAnisotropy(footballTex, anisotropy)
-
-  const basketball = new THREE.MeshStandardMaterial({ map: bbFull, roughness: 0.9, metalness: 0 })
-  const basketballHalf = new THREE.MeshStandardMaterial({ map: bbHalf, roughness: 0.9, metalness: 0 })
-  const tennis = new THREE.MeshStandardMaterial({ map: tennisTex, roughness: 0.88, metalness: 0 })
-  const football = new THREE.MeshStandardMaterial({ map: footballTex, color: 0xccd3cd, roughness: 0.95, metalness: 0 })
+  let redConcrete: THREE.MeshStandardMaterial | undefined
+  const basketball = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 })
+  const basketballHalf = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 })
+  const tennis = new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0 })
+  const football = new THREE.MeshStandardMaterial({ color: 0xccd3cd, roughness: 0.95, metalness: 0 })
   const courtSurround = new THREE.MeshStandardMaterial({ color: 0xa85750, roughness: 0.92, metalness: 0 })
 
   const steelDark = new THREE.MeshStandardMaterial({ color: 0x2c3237, roughness: 0.44, metalness: 0.62 })
@@ -432,7 +421,17 @@ export function createMaterials(manager: THREE.LoadingManager, maxAnisotropy: nu
     standRed,
     standMaroon,
     trackScreen,
-    redConcrete,
+    // No current outdoor mesh uses this surface. Keep it available without two extra downloads.
+    get redConcrete() {
+      return redConcrete ??= new THREE.MeshStandardMaterial({
+        map: baked(loader, 'red', anisotropy),
+        bumpMap: baked(loader, 'red-bump', anisotropy),
+        bumpScale: 0.35,
+        roughness: 0.86,
+        metalness: 0,
+        envMapIntensity: 0.25,
+      })
+    },
     basketball,
     basketballHalf,
     tennis,

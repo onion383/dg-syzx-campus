@@ -13,7 +13,10 @@ import {
 import { WalkControls } from './controls'
 import { assetUrl } from './textures'
 import { buildWorld } from './world'
-import { loadBlenderHeroes } from './heroes'
+import { CampusZones } from './zones'
+import { mergeStaticMeshes } from './staticMeshes'
+import { mergeInstancedMeshes } from './instancing'
+import { createHeroLoader, loadBlenderHeroes, requestHeroAssets } from './heroes'
 import { groundHeightAtWorld } from '../data/terrain'
 
 export interface PlayerMapPose {
@@ -22,9 +25,13 @@ export interface PlayerMapPose {
   yaw: number
 }
 
+export type LoadingStage = 'download' | 'compile' | 'first-frame'
+
 export interface ExperienceCallbacks {
+  onZoneLoaded?: () => void
   onReady?: () => void
   onProgress?: (loaded: number, total: number) => void
+  onStage?: (stage: LoadingStage) => void
   onLockChange?: (locked: boolean) => void
   onLocationChange?: (label: string) => void
   onPlayerUpdate?: (pose: PlayerMapPose) => void
@@ -48,15 +55,30 @@ export class CampusExperience {
   private readonly resizeObserver: ResizeObserver
   private hdrTexture: THREE.Texture | null = null
   private readonly disposables: Array<{ dispose: () => void }> = []
-  private ready = false
+  private readonly zones: CampusZones
+  private gateReady = false
+  private gateLoaded = false
+  private firstFrame = true
+  // Existing capture scripts wait for the entire campus.
+  get ready() { return this.gateLoaded && this.zones.complete }
   private hdrLoaded = false
   private disposed = false
   private hudTimer = 0
   private lastLocation = ''
   private poseAccumulator = 0
   private readyTimer = 0
+  private readyPending = false
+  private envReady = false
+  private readonly compileJobs = new Set<Promise<void>>()
+  private progressLoaded = 0
+  private lastStallLoaded = -1
+  private readonly preuploaded = new WeakSet<THREE.Texture>()
+  private readonly preuploadQueue: THREE.Texture[] = []
+  private readonly preuploadMisses = new Map<THREE.Texture, number>()
+  private preuploadTimer = 0
   private lastTime = 0
   private dirty = true
+  private frameDrawn = false
 
   constructor(container: HTMLElement, callbacks: ExperienceCallbacks) {
     this.container = container
@@ -67,6 +89,9 @@ export class CampusExperience {
       powerPreference: 'high-performance',
       stencil: false,
     })
+    // 生产环境关闭同步 shader 诊断：默认开启时 three 会在每个 program 首次使用时
+    // 同步读取编译/链接日志，导致 D3D11/ANGLE 下几十上百个材质逐个阻塞编译。
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
@@ -83,19 +108,29 @@ export class CampusExperience {
     this.camera = new THREE.PerspectiveCamera(72, this.aspect(), 0.08, 1600)
     this.manager = new THREE.LoadingManager()
     this.manager.onProgress = (_url, loaded, total) => {
+      this.progressLoaded = loaded
       this.callbacks.onProgress?.(loaded, total)
+      // 兜底进入场景后仍有素材陆续到达时，触发一次重绘让新贴图立即显示。
+      if (this.gateReady) this.dirty = true
     }
     this.manager.onLoad = () => {
+      if (this.disposed) return
+      performance.mark('exp:gate:loaded')
+      this.gateLoaded = true
+      if (this.zones.complete) shared.draco.dispose()
+      this.renderer.shadowMap.needsUpdate = true
       this.dirty = true
+      this.collectTextures()
       this.markReady()
+      this.callbacks.onZoneLoaded?.()
     }
+    performance.mark('exp:renderer')
     this.manager.onError = (url) => {
       console.warn('[campus] 素材加载失败：', url)
     }
 
-    const world = buildWorld(this.scene, this.manager, this.renderer.capabilities.getMaxAnisotropy())
-    loadBlenderHeroes(world.root, world.materials, this.manager, this.renderer, world.colliders)
-
+    const shared = createHeroLoader(this.manager)
+    const requests = requestHeroAssets(this.manager, shared, 'gate')
     // 天空：Kloofendal 的 Partly Cloudy 天空（Poly Haven，CC0）
     const hdrLoader = new HDRLoader(this.manager)
     hdrLoader.load(
@@ -108,14 +143,47 @@ export class CampusExperience {
         this.scene.environmentIntensity = 0.58
         this.hdrTexture = texture
         this.hdrLoaded = true
+        this.envReady = true
+        performance.mark('exp:hdr:loaded')
         this.disposables.push(texture)
+        this.collectTextures()
+        this.schedulePrecompile()
       },
       undefined,
       () => {
         console.warn('[campus] 天空 HDR 加载失败，使用纯色天空。')
         this.applyFallbackSky()
+        this.envReady = true
+        this.schedulePrecompile()
       },
     )
+
+    performance.mark('exp:world:start')
+    const world = buildWorld(this.scene, this.manager, this.renderer.capabilities.getMaxAnisotropy())
+    performance.mark('exp:world:end')
+    mergeStaticMeshes(world.root)
+    // 跨父级合并同类实例批次并分块开启视锥剔除，减少 draw call。
+    mergeInstancedMeshes(world.root)
+    loadBlenderHeroes(requests, world.root, world.materials, this.manager, world.colliders, () => {
+      // 模型解码完成就立刻发起一轮编译，与仍在下载的其余素材重叠。
+      this.schedulePrecompile()
+    })
+    performance.mark('exp:heroes:end')
+    this.zones = new CampusZones(world, shared, () => {
+      if (this.zones.complete) {
+        this.renderer.shadowMap.needsUpdate = true
+        this.dirty = true
+        if (this.gateLoaded) shared.draco.dispose()
+      }
+      // 新区域加入场景后，在后台把它的材质 shader 和纹理一起准备好，避免走近时卡顿。
+      this.collectTextures()
+      this.schedulePrecompile()
+      this.callbacks.onZoneLoaded?.()
+    })
+    this.disposables.push(this.zones, shared.draco)
+    // 基础场景（程序化建筑/地面/绿化）的 shader 与纹理在素材下载期间就开始异步准备。
+    this.collectTextures()
+    this.schedulePrecompile()
 
     const spawnWorld = mapToWorld(spawn.px, spawn.py)
     const limit = {
@@ -130,6 +198,11 @@ export class CampusExperience {
       colliders: world.colliders,
       spawn: { x: spawnWorld.x, z: spawnWorld.z, yaw: spawn.yaw },
       bounds: limit,
+      canVisit: (x, z) => {
+        if (this.zones.complete) return true
+        const point = worldToMap(x, z)
+        return this.zones.canVisit(point.x, point.y)
+      },
       heightAt: groundHeightAtWorld,
       onLockChange: (active) => {
         this.callbacks.onLockChange?.(active)
@@ -148,11 +221,19 @@ export class CampusExperience {
     this.resizeObserver.observe(this.container)
     this.handleResize()
 
-    // markReady 会在素材加载完成（或 7 秒兜底）后触发
-    this.readyTimer = window.setTimeout(() => this.markReady(), 7000)
+    // 正常情况下由 manager.onLoad 触发；超时兜底会检查进度，避免慢网时提前进入场景。
+    this.readyTimer = window.setTimeout(this.checkLoadStall, 60000)
     this.lastTime = performance.now()
 
     this.renderer.setAnimationLoop(this.tick)
+  }
+
+  prepareDestination(x: number, y: number) {
+    this.zones.prioritize(x, y)
+  }
+
+  canVisit(x: number, y: number) {
+    return this.zones.canVisit(x, y)
   }
 
   enter(): void {
@@ -230,12 +311,106 @@ export class CampusExperience {
     this.scene.fog = new THREE.Fog(0xc9d8e8, 260, 1000)
   }
 
-  private markReady(): void {
-    if (this.ready || this.disposed) return
-    this.ready = true
+  private readonly checkLoadStall = (): void => {
+    if (this.disposed || this.gateLoaded) return
+    if (this.progressLoaded > this.lastStallLoaded) {
+      // 仍有素材在陆续到达，继续等待，不提前展示缺贴图的场景。
+      this.lastStallLoaded = this.progressLoaded
+      this.readyTimer = window.setTimeout(this.checkLoadStall, 60000)
+      return
+    }
+    console.warn('[campus] 素材加载长时间无进展，先进入场景并继续等待剩余素材。')
+    void this.markReady()
+  }
+
+  private async markReady(): Promise<void> {
+    if (this.gateReady || this.disposed || this.readyPending) return
+    this.readyPending = true
+    this.callbacks.onStage?.('compile')
+    if (!this.hdrLoaded) {
+      this.applyFallbackSky()
+      // 兜底时 HDR 可能仍在路上：先按纯色天空编译，HDR 到达后会再触发一轮。
+      this.envReady = true
+    }
+    // 等 shader 全部异步编译完成再放行「进入校园」，否则首帧会同步卡住数秒。
+    // 素材到达时已各自触发过编译；这里只在没有任何编译任务时补一轮。
+    if (!this.compileJobs.size) this.schedulePrecompile()
+    while (this.compileJobs.size && !this.disposed) {
+      await Promise.all([...this.compileJobs])
+    }
+    performance.mark('exp:compiled')
+    if (this.disposed) return
+    this.gateReady = true
     this.dirty = true
-    if (!this.hdrLoaded) this.applyFallbackSky()
-    this.callbacks.onReady?.()
+    this.callbacks.onStage?.('first-frame')
+    performance.mark('exp:gate:ready')
+  }
+
+  /** 触发一轮异步 shader 预编译；新素材到达时可与上一轮并行，编译完成后自动清理。 */
+  private schedulePrecompile(): void {
+    if (this.disposed || !this.envReady) return
+    const job = this.renderer
+      .compileAsync(this.scene, this.camera)
+      .catch((error) => console.warn('[campus] shader 预编译失败：', error))
+      .then(() => {
+        performance.mark('exp:compile:pass')
+        this.compileJobs.delete(job)
+      })
+    this.compileJobs.add(job)
+  }
+
+  /** 收集场景材质用到的纹理，在加载等待窗口分批上传到 GPU。 */
+  private collectTextures(): void {
+    if (this.disposed) return
+    const add = (value: unknown): void => {
+      if (!(value instanceof THREE.Texture) || this.preuploaded.has(value)) return
+      this.preuploaded.add(value)
+      this.preuploadQueue.push(value)
+    }
+    add(this.scene.background)
+    add(this.scene.environment)
+    this.scene.traverse((object) => {
+      const value = (object as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined
+      if (!value) return
+      const materials = Array.isArray(value) ? value : [value]
+      for (const material of materials) {
+        for (const entry of Object.values(material as unknown as Record<string, unknown>)) add(entry)
+      }
+    })
+    this.schedulePreupload()
+  }
+
+  private schedulePreupload(): void {
+    if (this.disposed || this.preuploadTimer || !this.preuploadQueue.length) return
+    this.preuploadTimer = window.setTimeout(this.pumpPreupload, 0)
+  }
+
+  private readonly pumpPreupload = (): void => {
+    this.preuploadTimer = 0
+    if (this.disposed) return
+    let uploaded = 0
+    const retry: THREE.Texture[] = []
+    while (this.preuploadQueue.length && uploaded < 2) {
+      const texture = this.preuploadQueue.shift()!
+      const image = texture.image as { complete?: boolean } | null | undefined
+      if (!image || image.complete === false) {
+        // 图片尚未下载/解码完成，稍后重试；超时后交给首帧按需上传。
+        const misses = (this.preuploadMisses.get(texture) ?? 0) + 1
+        if (misses < 150) {
+          this.preuploadMisses.set(texture, misses)
+          retry.push(texture)
+        }
+        continue
+      }
+      this.renderer.initTexture(texture)
+      uploaded++
+    }
+    this.preuploadQueue.push(...retry)
+    if (!this.disposed && this.preuploadQueue.length) {
+      this.preuploadTimer = window.setTimeout(this.pumpPreupload, uploaded > 0 ? 0 : 20)
+    } else if (uploaded > 0) {
+      performance.mark('exp:preupload:done')
+    }
   }
 
   private resolveLocation(): string {
@@ -271,10 +446,20 @@ export class CampusExperience {
     const dt = Math.min((now - this.lastTime) / 1000, 0.1)
     this.lastTime = now
     this.controls.update(dt)
-    // A static campus needs no redraw behind the pause screen. Batch the
-    // initial Draco loads into a single shadow pass when the scene is ready.
-    if (this.ready && (this.dirty || this.controls.isActive || this.renderer.shadowMap.needsUpdate)) {
+    if (this.gateReady && (this.dirty || this.controls.isActive || this.renderer.shadowMap.needsUpdate)) {
+      if (this.firstFrame) {
+        this.firstFrame = false
+        this.zones.startRemaining()
+      }
+      const first = !this.frameDrawn
+      if (first) performance.mark('exp:frame:start')
       this.renderer.render(this.scene, this.camera)
+      if (first) {
+        performance.mark('exp:frame:end')
+        this.frameDrawn = true
+        // 首帧真正画完后再切换到「进入校园」，避免按钮可用但画布仍是空/黑的瞬间。
+        this.callbacks.onReady?.()
+      }
       this.dirty = false
     }
 
@@ -310,6 +495,8 @@ export class CampusExperience {
     if (this.disposed) return
     this.disposed = true
     window.clearTimeout(this.readyTimer)
+    window.clearTimeout(this.preuploadTimer)
+    this.preuploadQueue.length = 0
     this.renderer.setAnimationLoop(null)
     this.resizeObserver.disconnect()
     this.controls.dispose()

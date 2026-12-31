@@ -1,3 +1,4 @@
+import { loadTextureWithRetry } from './textures'
 import * as THREE from 'three'
 import { buildTeachingCourt, trimLegacyWing } from './teachingCourt'
 import { buildCanteen } from './canteen'
@@ -13,7 +14,7 @@ import { gateApproach, mapToWorld } from '../data/campus'
 import type { Materials } from './materials'
 import { assetUrl } from './textures'
 import { createFacades, type FacadeIndex } from './facades'
-import { CENTRAL_PODIUM_Y, SCIENCE_TERRACE_Y, TEACH1_PODIUM_Y, LIBRARY_TERRACE } from '../data/terrain'
+import { CENTRAL_PODIUM_Y, SCIENCE_TERRACE_Y, TEACH1_PODIUM_Y } from '../data/terrain'
 
 /**
  * 已经由 Blender 建模并替换掉 Three.js 程序化体量的建筑。
@@ -126,17 +127,50 @@ export const BLENDER_BUILDING_IDS = new Set([
 ])
 export const BLENDER_STRUCTURE_IDS = new Set(['seGate'])
 
+// 在同步生成地形和材质之前发起请求，让下载与场景构建重叠。
+export function createHeroLoader(manager: THREE.LoadingManager) {
+  const draco = new DRACOLoader(manager)
+  draco.setDecoderPath(assetUrl('draco/'))
+  draco.preload()
+  const index = new THREE.FileLoader(manager)
+    .setResponseType('json')
+    .loadAsync(assetUrl('models/facades.json'))
+    .then((value) => value as unknown as FacadeIndex)
+    .catch(() => null)
+  return { index, draco }
+}
+
+export type BuildingZone = 'gate' | 'south' | 'north'
+
+function zoneOf(asset: HeroAssetDef): BuildingZone {
+  if (asset.ids.includes('seGate')) return 'gate'
+  return asset.originPx.y < 720 ? 'north' : 'south'
+}
+
+export function requestHeroAssets(manager: THREE.LoadingManager, shared: ReturnType<typeof createHeroLoader>, zone: BuildingZone) {
+  const loader = new GLTFLoader(manager).setDRACOLoader(shared.draco)
+  const models = HERO_ASSETS.filter(asset => zoneOf(asset) === zone).map(asset => {
+    const id = asset.url.slice('models/'.length, -4)
+    const probe = loadTextureWithRetry(manager, assetUrl('reflections/' + id + '.webp'), '#3a4a54')
+    probe.colorSpace = THREE.SRGBColorSpace
+    const gltf = loader.loadAsync(assetUrl(asset.url))
+    return { asset, id, probe, gltf }
+  })
+  return { index: shared.index, models, zone }
+}
+
 /**
  * 加载 Blender 导出的 GLB，并把 Blender 里的材质名映射回项目已有的 Three.js 材质
  * （瓷砖贴图、玻璃、窗帘、钢栏杆、标语红色等在 Three.js 中继续生效）。
  */
 export function loadBlenderHeroes(
+  requests: ReturnType<typeof requestHeroAssets>,
   root: THREE.Group,
   materials: Materials,
   manager: THREE.LoadingManager,
-  renderer: THREE.WebGLRenderer,
   colliders: THREE.Box3[],
-): void {
+  onModelAdded?: () => void,
+): () => void {
   const materialByName: Record<string, THREE.Material> = {
     tile: materials.tile,
     stonePaint: materials.stonePaint,
@@ -161,72 +195,62 @@ export function loadBlenderHeroes(
     yellowPaint: materials.yellowPaint,
   }
 
-  const loader = new GLTFLoader(manager)
-  const draco = new DRACOLoader(manager)
-  draco.setDecoderPath(assetUrl('draco/'))
-  loader.setDRACOLoader(draco)
-  buildCanteen(root, materials, colliders, manager)
-  buildLibrary(root, materials, colliders, manager)
-  buildAdmin(root, materials, colliders, manager)
-  buildDormFour(root, materials, colliders, manager)
-  buildTeachingCourt(root, materials, colliders, manager)
-  const decorate = createFacades(materials, manager, colliders)
-  // 旧宿舍使用实拍重建的参数模型。沿用场景名称，以便地图、反射烘焙和调试定位。
-  for (const {def,origin} of oldDormLayouts) {
-    const model=new THREE.Group()
-    model.position.set(origin.cx,def.id==='dorm3'?LIBRARY_TERRACE:0,origin.cz)
-    model.rotation.y=-Math.PI/2
-    model.updateMatrixWorld()
-    model.name='blender-'+def.id
-    decorate(model,def.id)
-    root.add(model)
-  }
-  const index = new THREE.FileLoader(manager)
-    .setResponseType('json')
-    .loadAsync(assetUrl('models/facades.json'))
-    .then((value) => value as unknown as FacadeIndex)
-    .catch(() => null)
-  for (const asset of HERO_ASSETS) {
-    // 额外挂一个加载项，确保 loading 界面等到 GLB 解析完成才关闭
-    const marker = `hero:${asset.url}`
+  const decorate = requests.zone === 'gate' ? null : createFacades(materials, manager, colliders)
+  for (const { asset, id, probe, gltf } of requests.models) {
+    // 立面和碰撞盒也完成后再通知加载管理器。
+    const marker = 'hero:' + asset.url
     manager.itemStart(marker)
-    loader.load(
-      assetUrl(asset.url),
-      async (gltf) => {
-        const model = gltf.scene
-        model.name = `blender-${asset.ids.join('-')}`
-        const origin = mapToWorld(asset.originPx.x, asset.originPx.y)
-        model.position.set(origin.x, asset.baseY ?? 0, origin.z)
-        model.traverse((child) => {
-          if (!(child as THREE.Mesh).isMesh) return
-          const mesh = child as THREE.Mesh
-          mesh.castShadow = true
-          mesh.receiveShadow = true
-          const replace = (source: THREE.Material): THREE.Material => materialByName[source.name] ?? source
-          if (Array.isArray(mesh.material)) mesh.material = mesh.material.map(replace)
-          else mesh.material = replace(mesh.material)
-        })
-        const data = await index
-        const id = asset.url.slice('models/'.length, -4)
-        // The gate is already a complete hand-built Blender asset.  The incremental
-        // facade data was extracted from an older gate and added old mirrored
-        // windows/AC on top of the new guardhouse, which made the window look
-        // backwards.  Never apply the generic facade overlay to the gate.
-        if (data?.[id] && id !== 'se-gate') decorate(model, id, data[id])
-        if (id === 'teach1') trimLegacyWing(model)
-        if(id==='clinic'||id==='tansuo') model.scale.x=.6
-        if (id === 'gym') detailGym(model)
-        if (id === 'se-gate') finishGate(model, materials, manager, colliders)
-        root.add(model)
-        // 静态阴影只生成一次；模型异步到达后需要重新烘一次 shadow map
-        renderer.shadowMap.needsUpdate = true
-        manager.itemEnd(marker)
-      },
-      undefined,
-      (error) => {
-        console.warn(`[campus] Blender GLB 加载失败（${asset.url}），对应建筑暂时缺失：`, error)
-        manager.itemEnd(marker)
-      },
-    )
+    void Promise.all([gltf, requests.index]).then(([result, data]) => {
+      const model = result.scene
+      model.name = `blender-${asset.ids.join('-')}`
+      const origin = mapToWorld(asset.originPx.x, asset.originPx.y)
+      model.position.set(origin.x, asset.baseY ?? 0, origin.z)
+      model.traverse((child) => {
+        if (!(child as THREE.Mesh).isMesh) return
+        const mesh = child as THREE.Mesh
+        mesh.castShadow = true
+        mesh.receiveShadow = true
+        const replace = (source: THREE.Material): THREE.Material => materialByName[source.name] ?? source
+        if (Array.isArray(mesh.material)) mesh.material = mesh.material.map(replace)
+        else mesh.material = replace(mesh.material)
+      })
+      // The gate is already a complete hand-built Blender asset.  The incremental
+      // facade data was extracted from an older gate and added old mirrored
+      // windows/AC on top of the new guardhouse, which made the window look
+      // backwards.  Never apply the generic facade overlay to the gate.
+      if (data?.[id]) decorate?.(model, id, data[id], probe)
+      if (id === 'teach1') trimLegacyWing(model)
+      if(id==='clinic'||id==='tansuo') model.scale.x=.6
+      if (id === 'gym') detailGym(model)
+      if (id === 'se-gate') finishGate(model, materials, probe, colliders)
+      root.add(model)
+      onModelAdded?.()
+    }).catch(error => {
+      console.warn('[campus] Blender GLB 加载失败：', asset.url, error)
+    }).finally(() => manager.itemEnd(marker))
+  }
+  // The gate is supplied entirely by its GLB. Other districts also have procedural buildings.
+  const zone = requests.zone
+  return () => {
+    if (!decorate) return
+    if (zone === 'south') {
+      buildCanteen(root, materials, colliders, manager)
+      buildTeachingCourt(root, materials, colliders, manager)
+    } else if (zone === 'north') {
+      buildLibrary(root, materials, colliders, manager)
+      buildAdmin(root, materials, colliders, manager)
+      buildDormFour(root, materials, colliders, manager)
+    }
+    // 旧宿舍使用实拍重建的参数模型。沿用场景名称，以便地图、反射烘焙和调试定位。
+    for (const {def,origin} of oldDormLayouts) {
+      if (zone !== (def.id === 'dorm1' ? 'south' : 'north')) continue
+      const model=new THREE.Group()
+      model.position.set(origin.cx,0,origin.cz)
+      model.rotation.y=-Math.PI/2
+      model.updateMatrixWorld()
+      model.name='blender-'+def.id
+      decorate(model,def.id)
+      root.add(model)
+    }
   }
 }
