@@ -55,43 +55,127 @@ export function buildCourt(root:THREE.Group,m:Materials,colliders:THREE.Box3[]){
   for(const [a,b,c,d] of courtPads) slab(c<505?m.concrete:paving,a,b,c,d,()=>top)
   // 西侧球场与教学区之间的林荫坡道。铺装、压顶、排水沟共用路面标高。
   const high=westRoadY(730)
-  slab(m.concrete,105,179,645,730,(_,y)=>westRoadY(y))
+  // 西侧草坪一次抬高，只有东侧步道随坡上升。
+  slab(m.concrete,164,179,645,730,(_,y)=>westRoadY(y))
   slab(m.concrete,105,150,730,874,()=>high)
   slab(m.concrete,179,217,645,685,(_,y)=>westRoadY(y))
   slab(m.concrete,179,180,685,730,(_,y)=>westRoadY(y))
-  slab(m.pavers,147.5,162.5,645,730,(_,y)=>westRoadY(y)+.05)
+  slab(m.stone,105,164,645,730,()=>high-.08)
+  slab(m.grass,105,164,645,743,()=>high+.045,high-.09)
+  slab(m.grass,105,164,743,874,()=>high+.035,high)
   for(const [a,b] of [[505,645],[645,730],[730,874]]){
-    slab(m.tile,105,106,a,b,(_,y)=>westRoadY(y)+1.34)
-    rail(point(106,a,westRoadY(a)),point(106,b,westRoadY(b)))
-    for(const x of a===505?[168,203]:a===645?[142,168]:[109]){
-      slab(m.grass,x-2,x+2,a,b,(_,y)=>westRoadY(y)+.12)
-      slab(m.hedge,x-1.7,x+1.7,a,b,(_,y)=>westRoadY(y)+.57)
-      slab(m.tile,x+2,x+2.75,a,b,(_,y)=>westRoadY(y)+.36)
+    slab(m.pavers,164.5,178.5,a,b,(_,y)=>westRoadY(y)+.055,westRoadY(a)-.015)
+    const h=a===505?top:high
+    slab(m.tile,105,106,a,b,()=>h+1.34,h-.1)
+    rail(point(106,a,h),point(106,b,h))
+    for(const x of [164.25,178.75]) slab(m.stone,x-.22,x+.22,a,b,(_,y)=>westRoadY(y)+.09,westRoadY(a))
+  }
+  slab(m.pavers,148,164.5,859,874,()=>high+.055,high)
+  for(const x of [183,203]){
+    slab(m.grass,x-2,x+2,505,645,()=>top+.12,top)
+    slab(m.hedge,x-1.7,x+1.7,505,645,()=>top+.48,top)
+  }
+  const iron=new THREE.MeshStandardMaterial({color:0x283031,roughness:.54})
+  slab(m.stone,105,164,644.8,645.25,()=>high,top)
+  slab(m.stone,163.7,164,645,730,()=>high,top)
+  for(const [x,y,u,v] of [[106,645,164,645],[164,645,164,724]]){
+    rail(point(x,y,high),point(u,v,high))
+    for(let i=0;i<=95;i++){
+      const p=point(x+(u-x)*i/95,y+(v-y)*i/95,high)
+      rod(iron,p,p.clone().addScaledVector(up,1.04),.027)
     }
   }
-  for(const x of [147.2,162.8]){
-    slab(m.tile,x-.35,x+.35,645,730,(_,y)=>westRoadY(y)+.19)
-    slab(m.stone,x-.43,x+.43,645,730,(_,y)=>westRoadY(y)+.23)
+  colliders.push(new THREE.Box3(point(105,644.8,top),point(164,645.25,high)))
+  colliders.push(new THREE.Box3(point(163.7,645,top),point(164,724,high)))
+  for(const y of [645.5,729]){
+    const h=westRoadY(y)+.066
+    slab(iron,164.6,178.4,y-.28,y+.28,()=>h,h-.04)
+    for(let x=164.7;x<178.4;x+=.24)
+      rod(steel,point(x,y-.26,h+.009),point(x,y+.26,h+.009),.025)
   }
-  for(let y=646;y<729;y+=.45)
-    rod(steel,point(161.6,y,westRoadY(y)+.065),point(162.4,y,westRoadY(y)+.065),.043)
   const paint=new THREE.MeshStandardMaterial({color:0xeae9d3})
-  const green=new THREE.MeshStandardMaterial({color:0x387c60,roughness:.94})
-  slab(green,114,145,766,868,()=>high+.03,high)
-  for(const cy of [792,842]){
-    const line=(x:number,y:number,u:number,v:number)=>
-      rod(paint,point(x,y,high+.04),point(u,v,high+.04),.044)
+  const green=new THREE.MeshStandardMaterial({color:0x288e76,roughness:.94})
+  const navy=new THREE.MeshStandardMaterial({color:0x234c98})
+  // 横纵两个朝向共用米制双打边线、单打边线、发球区和球网。
+  function badminton(cx:number,cy:number,h:number,across:boolean){
+    const at=(x:number,y:number,z=0)=>point(cx+(across?y:x)/unit,cy+(across?x:y)/unit,h+z)
+    const line=(x:number,y:number,u:number,v:number)=>rod(paint,at(x,y,.008),at(u,v,.008),.04)
     for(const s of [-1,1]){
-      for(const x of [129.5+s*9,129.5+s*7.65]) line(x,cy-19.7,x,cy+19.7)
-      for(const y of [cy+s*19.7,cy+s*17.45,cy+s*5.82]) line(120.5,y,138.5,y)
-      line(129.5,cy+s*5.82,129.5,cy+s*19.7)
-      const x=129.5+s*9.1
-      rod(steel,point(x,cy,high),point(x,cy,high+1.58),.068)
+      for(const x of [3.05,2.59]) line(s*x,-6.7,s*x,6.7)
+      for(const y of [6.7,5.94,1.98]) line(-3.05,s*y,3.05,s*y)
+      line(0,s*1.98,0,s*6.7)
+      const foot=at(s*3.32,0)
+      rod(navy,foot,foot.clone().addScaledVector(up,.15),.46)
+      rod(steel,at(s*3.12,0),at(s*3.12,0,1.55),.047)
     }
-    for(let i=0;i<12;i++)
-      rod(i===11?paint:steel,point(120.4,cy,high+.92+i*.06),point(138.6,cy,high+.92+i*.06),.021)
-    colliders.push(new THREE.Box3(point(120.4,cy-.12,high),point(138.6,cy+.12,high+1.6)))
+    for(let i=0;i<=10;i++) rod(i===10?paint:iron,at(-3.12,0,.79+i*.076),at(3.12,0,.79+i*.076),i===10?.036:.008)
+    for(let i=-40;i<=40;i++) rod(iron,at(i*.077,0,.79),at(i*.077,0,1.55),.008)
+    colliders.push(new THREE.Box3(at(-3.45,0),at(3.45,0,1.56)).expandByScalar(.05))
   }
+  slab(green,108,163,599,644,()=>top+.045,top)
+  for(const x of [122,149]) badminton(x,621.5,top+.045,false)
+  slab(green,107,164,743,805,()=>high+.075,high+.03)
+  for(const y of [759,789]) badminton(135.5,y,high+.075,true)
+  for(const [x,y,h] of [[108,534,top],[108,579,top],[162,598,top],[107,754,high],[107,792,high],[163,750,high],[163,798,high]]){
+    rod(steel,point(x,y,h),point(x,y,h+7),.106)
+    for(const s of [-1,1]){
+      rod(iron,point(x,y,h+6.89),point(x,y+s,h+6.89),.09)
+      rod(paint,point(x,y+s,h+6.8),point(x,y+s,h+6.92),.34)
+    }
+  }
+
+  // 草覆圆池、跨池管道、检修口及附属水房。
+  const grassCap=m.grass.clone()
+  grassCap.color.setHex(0xa1e78f)
+  function cylinder(mat:THREE.Material,x:number,y:number,r:number,z:number,t:number){
+    const g=new THREE.CylinderGeometry(r,r,t,64)
+    const p=point(x,y,high+z+t/2)
+    if(mat===grassCap){
+      const uv=g.attributes.uv,pos=g.attributes.position
+      for(let i=0;i<uv.count;i++) uv.setXY(i,pos.getX(i)/2,pos.getZ(i)/2)
+    }
+    if(!slabs.has(mat)) slabs.set(mat,[])
+    slabs.get(mat)!.push(g.translate(p.x,p.y,p.z))
+  }
+  const tankX=142,tankY=682,radius=6.45
+  cylinder(m.stone,tankX,tankY,radius,0,.51)
+  cylinder(grassCap,tankX,tankY,radius-.065,.51,.075)
+  for(let i=-9;i<=9;i++){
+    const dx=Math.sqrt(radius**2-(i*.68)**2)/unit
+    colliders.push(new THREE.Box3(point(tankX-dx,tankY+i*2-1,high),point(tankX+dx,tankY+i*2+1,high+.59)))
+  }
+  for(const y of [666,698]){
+    cylinder(iron,142,y,.53,.58,.12)
+    cylinder(m.stone,142,y,.46,.7,.035)
+  }
+  rod(steel,point(138,662,high+.75),point(138,707,high+.75),.105)
+  for(const y of [662,669,681,693,702]) rod(iron,point(138,y,high),point(138,y,high+.75),.072)
+  function pumpRoom(x:number,y:number,w:number,d:number,h:number){
+    slab(m.tile,x,x+w,y,y+d,()=>high+h,high)
+    slab(m.stone,x-.45,x+w+.45,y-.45,y+d+.45,()=>high+h+.17,high+h)
+    slab(iron,x-.2,x+w+.2,y-.2,y+d+.2,()=>high+h+.2,high+h+.17)
+    for(let i=3;i<d-2;i+=6){
+      slab(iron,x+w,x+w+.15,y+i-1.7,y+i+1.7,()=>high+2.45,high+1.1)
+      for(let j=0;j<6;j++) rod(steel,point(x+w+.18,y+i-1.7,high+1.16+j*.23),point(x+w+.18,y+i+1.7,high+1.16+j*.23),.032)
+    }
+    slab(navy,x+w/2-1.6,x+w/2+1.6,y+d,y+d+.13,()=>high+2.36,high)
+    colliders.push(new THREE.Box3(point(x,y,high),point(x+w,y+d,high+h)))
+  }
+  slab(m.concrete,107,122,660,727,()=>high+.066,high)
+  slab(m.pavers,119,122,727,743,()=>high+.066,high)
+  slab(m.pavers,147,164,712,715,()=>high+.066,high)
+  pumpRoom(108,666,11,53,3.56)
+  pumpRoom(132,704,16,10,3.05)
+  // 小型圆筒水塔，环箍和外露下水管。
+  for(const x of [125,129]) for(const y of [708,712])
+    rod(steel,point(x,y,high),point(x,y,high+2.34),.18)
+  cylinder(m.stone,127,710,1.48,2.25,.18)
+  cylinder(steel,127,710,1.32,2.43,2.12)
+  for(const z of [2.46,3.14,3.82,4.5]) cylinder(iron,127,710,1.35,z,.055)
+  cylinder(m.tile,127,710,1.39,4.55,.12)
+  cylinder(iron,127,710,.34,4.67,.13)
+  rod(steel,point(127,714,high),point(127,714,high+4.54),.125)
+  colliders.push(new THREE.Box3(point(123,706,high),point(131,714,high+4.8)))
   // 临体育馆的高台边缘。从球场向东依次是树带、廊下铺装、栏杆和挡墙。
   slab(m.grass,416,426.5,202,451,()=>top+.055,top)
   slab(paving,426.5,439.95,185,470,()=>top+.025,top)
@@ -149,9 +233,8 @@ export function buildCourt(root:THREE.Group,m:Materials,colliders:THREE.Box3[]){
     }else for(const x of [x0,x1]) rail(point(x,y0,top),point(x,y1,0))
   }
   for(const [x0,y0,x1,y1] of [
-    [140,108,440,108],[140,108,140,505],[140,505,217,505],
+    [174,108,440,108],[174,108,174,142],[180,505,217,505],
     [440,108,440,470],[383,470,440,470],[383,470,383,505],
-    [640,237,790,237],[640,237,640,376],[790,237,790,376],[640,376,644,376],[665,376,790,376],
     [217,505,217,670],[217,670,360,670],[360,670,360,650],[360,650,386,650]]){
     rail(point(x0,y0,top),point(x1,y1,top))
   }

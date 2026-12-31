@@ -789,23 +789,15 @@ function addBasketballArea(
       addBasketballHoop(group, colliders, halfX, cz + halfSize / 2 - 1.5, -1, baseY)
     }
   } else {
-    // 图书馆旁一片全场和一片半场，纵向相接。
-    const halfSize = 15
-    const center = rect.minZ+15
-    addGroundPlane(group,15,28,rect.cx,center,baseY+.032,materials.basketball)
-    for(const s of [-1,1] as const) addBasketballHoop(group,colliders,rect.cx,center-s*12.5,s,baseY)
-    const centers = [rect.maxZ-8]
-    for (const cz of centers) {
-      const court = new THREE.Mesh(new THREE.PlaneGeometry(halfSize, halfSize), materials.basketballHalf)
-      court.rotation.x = -Math.PI / 2
-      court.position.set(rect.cx, 0.032 + baseY, cz)
-      court.receiveShadow = true
-      group.add(court)
-      addBasketballHoop(group, colliders, rect.cx, cz + halfSize / 2 - 1.5, -1, baseY)
-    }
+    // 图书馆旁独立全场，南侧另铺羽毛球场。
+    const court=new THREE.Mesh(new THREE.PlaneGeometry(15,28),materials.basketball)
+    court.rotation.x=-Math.PI/2
+    court.position.set(rect.cx,baseY+.032,rect.cz)
+    court.receiveShadow=true
+    group.add(court)
+    for(const s of [-1,1] as const) addBasketballHoop(group,colliders,rect.cx,rect.cz-s*12.5,s,baseY)
   }
 }
-
 function addTennisCourt(group: THREE.Group, materials: Materials): void {
   const center = mapToWorld(tennisArea.x + tennisArea.w / 2, tennisArea.y + tennisArea.h / 2)
   addGroundPlane(group, 26, 44, center.x, center.z, 0.024, materials.courtSurround)

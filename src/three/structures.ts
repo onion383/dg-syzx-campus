@@ -1,3 +1,4 @@
+import { buildNorthwestGate } from './northwestGate'
 import { buildPlaza } from './plaza'
 import * as THREE from 'three'
 import {
@@ -564,14 +565,7 @@ export function buildStructures(
     addWall(group, colliders, materials, west, end, se.cx-se.half, end)
     addWall(group, colliders, materials, se.cx+se.half, end, east, end)
   }
-
-  addGate(
-    group,
-    colliders,
-    materials,
-    { name: nw.name, cx: nw.cx, py: y0, half: nw.half, main: nw.main },
-    'n',
-  )
+  buildNorthwestGate(group,materials,colliders,nw.cx,y0)
   addGate(
     group,
     colliders,

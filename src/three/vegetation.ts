@@ -179,13 +179,16 @@ function createBroadleafForest(group: THREE.Group, colliders: THREE.Box3[], mate
   // Replace random trees only inside the new raised courtyard and its access path.
   for (let i = trees.length - 1; i >= 0; i--) {
     const { px, py } = trees[i]
+    if(px<174 && py<=505){ trees.splice(i,1); continue }
     if(px>=105 && px<217 && py>505 && py<874){ trees.splice(i,1); continue }
-    if((px>=140 && px<=445 && py>=183 && py<=510) ||
-      (px>=636 && px<=675 && py>=237 && py<=412)) trees.splice(i,1)
+    if(px>=140 && px<=445 && py>=183 && py<=510) trees.splice(i,1)
     if ((px > 105 && px < 450 && py > 956 && py < 1136) || (px>105 && px<151 && py>870 && py<=956) || (px>405 && px<490 && Math.abs(py-820)<110)) trees.splice(i, 1)
   }
-  for(const [a,b,x] of [[512,640,168],[515,640,203],[651,730,142],[655,730,168],[740,874,109]])
+  for(let py=144;py<484;py+=15) trees.push({px:109,py,base:courtGround(109,py)+.73,trunkHeight:3.85,canopyRadius:3.85})
+  for(const [a,b,x] of [[512,640,183],[515,640,203],[811,874,110]])
     for(let py=a;py<b;py+=17) trees.push({px:x,py,base:westRoadY(py),trunkHeight:3.5,canopyRadius:2.75})
+  for(const [px,py] of [[110,651],[122,651],[157,654],[112,730],[110,740],[158,734],[116,811],[132,811],[149,811],[160,811],[158,847]])
+    trees.push({px,py,base:westRoadY(730),trunkHeight:3.4,canopyRadius:2.85})
   for(const py of [958.53,979.71,993.53]) trees.push({px:385.72,py,base:SENIOR_Y,trunkHeight:2.9,canopyRadius:1.8})
   for (const px of [250, 277, 304, 320]) {
     trees.push({

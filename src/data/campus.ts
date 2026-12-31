@@ -248,7 +248,10 @@ export const areas: AreaDef[] = [
   { id: 'plaza', name: '中心广场（地球仪）', rect: { x: 438, y: 922, w: 270, h: 160 }, priority: 20 },
   { id: 'track', name: '运动场', rect: { x: 893, y: boundary.fieldNorth, w: boundary.fieldEast - 893, h: boundary.y1 - boundary.fieldNorth }, priority: 30 },
   { id: 'basketball', name: '篮球场', rect: { x: 145, y: 190, w: 292, h: 265 }, priority: 30 },
-  { id: 'smallCourts', name: '图书馆旁篮球场', rect: { x: 109, y: 508, w: 56, h: 134 }, priority: 30 },
+  { id:'westBadminton',name:'图书馆旁羽毛球场',rect:{x:107,y:599,w:57,h:46},priority:30 },
+  { id:'tankGarden',name:'蓄水池草坪',rect:{x:105,y:645,w:59,h:98},priority:30 },
+  { id:'upperBadminton',name:'办公楼旁羽毛球场',rect:{x:107,y:743,w:57,h:62},priority:30 },
+  { id: 'smallCourts', name: '图书馆旁篮球场', rect: { x: 109, y: 509, w: 52, h: 89 }, priority: 30 },
   { id: 'tennis', name: '网球场', rect: { x: 790, y: 970, w: 110, h: 160 }, priority: 30 },
   { id: 'garden', name: '地理园', rect: { x: 580, y: 950, w: 310, h: 210 }, priority: 40 },
   { id: 'eastDorms', name: '学生宿舍区', rect: { x: 635, y: 240, w: 160, h: 470 }, priority: 50 },
@@ -267,7 +270,7 @@ export const track = {
 
 /** 西北篮球场区域（地图像素） */
 export const basketballArea = { x: 150, y: 201, w: 266, h: 245 }
-export const smallCourtsArea = { x: 109, y: 508, w: 56, h: 134 }
+export const smallCourtsArea = { x: 109, y: 509, w: 52, h: 89 }
 
 /** 网球场（地图像素中心与尺寸） */
 export const tennisArea = { x: 792, y: 978, w: 96, h: 132 }

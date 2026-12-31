@@ -162,6 +162,12 @@ const marker = computed(() => {
         stroke="#2f7a4c"
         stroke-width="10"
       />
+      <rect x="164.5" y="505" width="14" height="369" fill="#bbb7aa"/>
+      <path d="M141 451L159 473M107 505H162" stroke="#203c36" stroke-width="4"/>
+      <rect x="108" y="599" width="55" height="45" fill="#329e89"/>
+      <circle cx="142" cy="682" r="19" fill="#779745" stroke="#c0c5ae" stroke-width="3"/>
+      <rect x="107" y="743" width="57" height="62" fill="#329e89"/>
+      <path d="M135.5 599V644M107 774H164" stroke="#e3ebd9" stroke-width="3"/>
       <!-- 网球场 -->
       <rect
         :x="tennisArea.x"
