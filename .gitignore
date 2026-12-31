@@ -1,0 +1,21 @@
+node_modules/
+dist/
+.vite/
+.tools/
+*.local
+*.log
+*.blend1
+
+# 参考素材只保存在本地：
+# - photos/raw 含用户照片、他人社交媒体截图
+# - research 含学校示意图、卫星影像、航线/边界参考
+# 公开仓库前请确认版权、肖像权与学校授权，不要直接提交这些目录。
+photos/raw/
+research/
+
+# 编辑器和系统文件
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
