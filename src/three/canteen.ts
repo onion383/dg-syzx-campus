@@ -1,3 +1,4 @@
+import { loadTextureWithRetry } from './textures'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { buildings, mapToWorld, rectToWorld } from '../data/campus'
@@ -25,7 +26,7 @@ export function buildCanteen(root: THREE.Group, m: Materials, colliders: THREE.B
   tile.emissiveMap = tile.map
   tile.emissive.set(0xffecd4)
   tile.emissiveIntensity = .24
-  const probe = new THREE.TextureLoader(manager).load(assetUrl('reflections/canteen1.webp'))
+  const probe = loadTextureWithRetry(manager, assetUrl('reflections/canteen1.webp'), '#3a4a54')
   probe.colorSpace = THREE.SRGBColorSpace
   const panes: {matrix: THREE.Matrix4, color: THREE.Color}[] = []
   const metal = m.windowFrameLight

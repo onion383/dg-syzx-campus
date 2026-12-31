@@ -4,6 +4,70 @@ export function assetUrl(path: string): string {
   return `${import.meta.env.BASE_URL}${path.replace(/^\/+/, '')}`
 }
 
+/**
+ * 带超时与重试的贴图加载：网络抖动或慢网时不会让材质永久停在黑色贴图上。
+ * 每次加载在 LoadingManager 里只占一个条目，重试完成前不会提前触发 onLoad。
+ */
+export function loadTextureWithRetry(
+  manager: THREE.LoadingManager,
+  url: string,
+  fallbackColor = '#ffffff',
+  timeoutMs = 45000,
+  retries = 2,
+): THREE.Texture {
+  const texture = new THREE.Texture()
+  let attempt = 0
+  manager.itemStart(url)
+  const load = (): void => {
+    attempt++
+    const image = new Image()
+    image.crossOrigin = 'anonymous'
+    let settled = false
+    let timer = 0
+    const cleanup = (): void => {
+      window.clearTimeout(timer)
+      image.onload = null
+      image.onerror = null
+    }
+    const fail = (reason: string): void => {
+      if (settled) return
+      settled = true
+      cleanup()
+      if (attempt <= retries) {
+        window.setTimeout(load, 400 * attempt)
+        return
+      }
+      console.warn(`[campus] 贴图加载失败（${reason}，已重试 ${retries} 次），使用纯色兜底：`, url)
+      // 兜底成纯色贴图而不是空图，避免最终失败时整片材质发黑。
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 1
+      const context = canvas.getContext('2d')
+      if (context) {
+        context.fillStyle = fallbackColor
+        context.fillRect(0, 0, 1, 1)
+        texture.image = canvas
+        texture.needsUpdate = true
+      }
+      manager.itemError(url)
+      manager.itemEnd(url)
+    }
+    image.onload = (): void => {
+      if (settled) return
+      settled = true
+      cleanup()
+      texture.image = image
+      texture.needsUpdate = true
+      manager.itemEnd(url)
+    }
+    image.onerror = (): void => fail('网络错误')
+    timer = window.setTimeout(() => fail('请求超时'), timeoutMs)
+    // 重试时加查询参数，绕开浏览器对失败请求的缓存。
+    image.src = attempt === 1 ? url : `${url}${url.includes('?') ? '&' : '?'}retry=${attempt - 1}`
+  }
+  load()
+  return texture
+}
+
 /** 可复现的伪随机数 */
 export function mulberry32(seed: number): () => number {
   let a = seed >>> 0

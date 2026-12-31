@@ -1,3 +1,4 @@
+import { loadTextureWithRetry } from './textures'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { buildings, rectToWorld } from '../data/campus'
@@ -21,7 +22,7 @@ export function buildAdmin(root:THREE.Group,m:Materials,colliders:THREE.Box3[],m
   const level=(j:number)=>j===0?0:first+(j-1)*floor
   const tile=finishWall(m.tile,floor,false,first)
   tile.color.setHex(0xf6f6f2)
-  const probe=new THREE.TextureLoader(manager).load(assetUrl('reflections/admin.webp'))
+  const probe=loadTextureWithRetry(manager,assetUrl('reflections/admin.webp'),'#3a4a54')
   probe.colorSpace=THREE.SRGBColorSpace
   const glass=createGlazing(probe), {ac}=facadeMaterials()
   const rng=mulberry32(312)

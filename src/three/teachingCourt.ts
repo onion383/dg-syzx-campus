@@ -1,3 +1,4 @@
+import { loadTextureWithRetry } from './textures'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { buildings, mapToWorld, rectToWorld } from '../data/campus'
@@ -61,7 +62,7 @@ export function buildTeachingCourt(root:THREE.Group,m:Materials,colliders:THREE.
     const anchor=rectToWorld(def.volumes[0].rect)
     group.position.set(anchor.cx,SENIOR_Y,anchor.cz)
     root.add(group)
-    const probe=new THREE.TextureLoader(manager).load(assetUrl('reflections/'+def.id+'.webp'))
+    const probe=loadTextureWithRetry(manager,assetUrl('reflections/'+def.id+'.webp'),'#3a4a54')
     probe.colorSpace=THREE.SRGBColorSpace
     const glass=createGlazing(probe)
     const walls:THREE.BufferGeometry[]=[]

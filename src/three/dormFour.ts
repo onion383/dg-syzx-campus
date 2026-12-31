@@ -1,3 +1,4 @@
+import { loadTextureWithRetry } from './textures'
 import * as THREE from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {buildings,rectToWorld} from '../data/campus'
@@ -19,7 +20,7 @@ export function buildDormFour(root:THREE.Group,m:Materials,colliders:THREE.Box3[
   tile.color.setHex(0xf9faf7)
   const paint=(color:number)=>new THREE.MeshStandardMaterial({color,roughness:.68})
   const trim=paint(0xa4bad5),door=paint(0x93b397),rail=paint(0x7d8789),shadow=paint(0x394048)
-  const probe=new THREE.TextureLoader(manager).load(assetUrl('reflections/dorm4.webp'))
+  const probe=loadTextureWithRetry(manager,assetUrl('reflections/dorm4.webp'),'#3a4a54')
   probe.colorSpace=THREE.SRGBColorSpace
   const glass=createGlazing(probe),rng=mulberry32(421)
   const colors:THREE.Color[]=[], walls:THREE.BufferGeometry[]=[]

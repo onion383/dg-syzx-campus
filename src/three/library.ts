@@ -1,3 +1,4 @@
+import { loadTextureWithRetry } from './textures'
 import * as THREE from 'three'
 import { galleryBuilder } from './gallery'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -79,7 +80,7 @@ export function buildLibrary(root: THREE.Group, m: Materials, colliders: THREE.B
   const vault=galleryBuilder(g,alloy,rod)
   const frame=new THREE.MeshStandardMaterial({color:0xd7d5c9,roughness:.37,metalness:.29,emissive:0x191815})
   const cover=new THREE.MeshStandardMaterial({color:0xeee9da,side:THREE.DoubleSide,roughness:.55})
-  const probe=new THREE.TextureLoader(manager).load(assetUrl('reflections/library.webp'))
+  const probe=loadTextureWithRetry(manager,assetUrl('reflections/library.webp'),'#3a4a54')
   probe.colorSpace=THREE.SRGBColorSpace
   const glass=createGlazing(probe)
   const curtainWall=libraryCurtainWall(probe)

@@ -1,3 +1,4 @@
+import { loadTextureWithRetry } from './textures'
 import {insideYard,phaseOne} from './phaseOne'
 import * as THREE from 'three'
 import { SCIENCE_LOBBY } from '../data/terrain'
@@ -61,12 +62,13 @@ export function createFacades(m: Materials, manager: THREE.LoadingManager, colli
   const fabrics = [clothGeometry(true), clothGeometry(false)]
   const cloth = new THREE.MeshStandardMaterial({ roughness: 0.95, side: THREE.DoubleSide })
   const shared = facadeMaterials()
-  const loader = new THREE.TextureLoader(manager)
   const cube = new THREE.BoxGeometry(),
     plane = new THREE.PlaneGeometry()
   const pipe = new THREE.CylinderGeometry(0.5, 0.5, 1, 10)
-  return (model: THREE.Group, id: string, data?: Facade) => {
-    const probe = loader.load(assetUrl('reflections/' + id + '.webp'))
+  return (
+    model: THREE.Group, id: string, data?: Facade,
+    probe: THREE.Texture = loadTextureWithRetry(manager, assetUrl('reflections/' + id + '.webp'), '#3a4a54'),
+  ) => {
     probe.colorSpace = THREE.SRGBColorSpace
     if (id === 'gym') {
       gymGlazing(model, probe)
