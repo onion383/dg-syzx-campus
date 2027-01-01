@@ -317,6 +317,8 @@ export function createMaterials(manager: THREE.LoadingManager, maxAnisotropy: nu
     `,
       )
   }
+  // 该着色器只依赖世界坐标（modelMatrix * position），合批烘焙到世界空间后画面一致。
+  stone.userData.staticMergeSafe = true
   const blackGranite = new THREE.MeshStandardMaterial({ color: 0x1f2327, roughness: 0.32, metalness: 0.25 })
 
   const water = new THREE.MeshPhysicalMaterial({

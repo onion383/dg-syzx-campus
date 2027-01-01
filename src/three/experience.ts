@@ -73,6 +73,8 @@ export class CampusExperience {
   private progressLoaded = 0
   private lastStallLoaded = -1
   private readonly preuploaded = new WeakSet<THREE.Texture>()
+  /** 已经真正上传到 GPU 的纹理（含放弃等待的），分区预编译用它判断预热是否完成。 */
+  private readonly uploaded = new WeakSet<THREE.Texture>()
   private readonly preuploadQueue: THREE.Texture[] = []
   private readonly preuploadMisses = new Map<THREE.Texture, number>()
   private preuploadTimer = 0
@@ -161,7 +163,7 @@ export class CampusExperience {
     performance.mark('exp:world:start')
     const world = buildWorld(this.scene, this.manager, this.renderer.capabilities.getMaxAnisotropy())
     performance.mark('exp:world:end')
-    mergeStaticMeshes(world.root)
+    mergeStaticMeshes(world.root, { includeTransparent: true })
     // 跨父级合并同类实例批次并分块开启视锥剔除，减少 draw call。
     mergeInstancedMeshes(world.root)
     loadBlenderHeroes(requests, world.root, world.materials, this.manager, world.colliders, () => {
@@ -175,11 +177,9 @@ export class CampusExperience {
         this.dirty = true
         if (this.gateLoaded) shared.draco.dispose()
       }
-      // 新区域加入场景后，在后台把它的材质 shader 和纹理一起准备好，避免走近时卡顿。
-      this.collectTextures()
-      this.schedulePrecompile()
+      // 分区在发布前已由 warmupGroup 预编译 shader、预上传纹理，这里不再重复触发全场景编译。
       this.callbacks.onZoneLoaded?.()
-    })
+    }, this.warmupGroup)
     this.disposables.push(this.zones, shared.draco)
     // 基础场景（程序化建筑/地面/绿化）的 shader 与纹理在素材下载期间就开始异步准备。
     this.collectTextures()
@@ -230,6 +230,28 @@ export class CampusExperience {
 
   prepareDestination(x: number, y: number) {
     this.zones.prioritize(x, y)
+  }
+
+  /** 进入前场景是否已经全部就绪：分区发布、着色器编译、纹理预上传、阴影贴图更新都已完成。 */
+  get preparedForEntry(): boolean {
+    return (
+      this.zones.complete &&
+      this.compileJobs.size === 0 &&
+      this.preuploadQueue.length === 0 &&
+      !this.renderer.shadowMap.needsUpdate
+    )
+  }
+
+  /**
+   * 等待场景资源全部就绪后再进入，避免进入后行走途中因分区发布、shader 编译、纹理上传发生长帧卡顿。
+   * 超时后放行（宁可进入后偶发卡顿，也不无限等待）。
+   */
+  async waitForEntry(timeoutMs = 30000): Promise<void> {
+    if (this.disposed || !this.gateReady) return
+    const deadline = performance.now() + timeoutMs
+    while (!this.disposed && !this.preparedForEntry && performance.now() < deadline) {
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 30))
+    }
   }
 
   canVisit(x: number, y: number) {
@@ -326,6 +348,8 @@ export class CampusExperience {
   private async markReady(): Promise<void> {
     if (this.gateReady || this.disposed || this.readyPending) return
     this.readyPending = true
+    // 校门口素材已到齐，立刻并行下载各分区模型（只发请求、不改场景，不拖慢首帧）。
+    this.zones.prefetchAll()
     this.callbacks.onStage?.('compile')
     if (!this.hdrLoaded) {
       this.applyFallbackSky()
@@ -359,17 +383,19 @@ export class CampusExperience {
     this.compileJobs.add(job)
   }
 
-  /** 收集场景材质用到的纹理，在加载等待窗口分批上传到 GPU。 */
-  private collectTextures(): void {
-    if (this.disposed) return
+  /** 收集材质用到的纹理，在加载等待窗口分批上传到 GPU；返回本次新收集到的纹理。 */
+  private collectTextures(root: THREE.Object3D = this.scene): THREE.Texture[] {
+    if (this.disposed) return []
+    const added: THREE.Texture[] = []
     const add = (value: unknown): void => {
       if (!(value instanceof THREE.Texture) || this.preuploaded.has(value)) return
       this.preuploaded.add(value)
       this.preuploadQueue.push(value)
+      added.push(value)
     }
     add(this.scene.background)
     add(this.scene.environment)
-    this.scene.traverse((object) => {
+    root.traverse((object) => {
       const value = (object as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined
       if (!value) return
       const materials = Array.isArray(value) ? value : [value]
@@ -378,6 +404,35 @@ export class CampusExperience {
       }
     })
     this.schedulePreupload()
+    return added
+  }
+
+  /**
+   * 分区发布前预热：对尚未进入场景的分组异步编译 shader，并把它用到的纹理交给预上传泵，
+   * 等这些都准备好后再发布。这样分区加入场景的那一帧不会再同步编译/上传造成长帧。
+   */
+  private readonly warmupGroup = async (group: THREE.Group): Promise<void> => {
+    if (this.disposed) return
+    const textures = this.collectTextures(group)
+    const job = this.renderer
+      .compileAsync(group, this.camera, this.scene)
+      .catch((error) => console.warn('[campus] 分区 shader 预编译失败：', error))
+      .then(() => {
+        this.compileJobs.delete(job)
+      })
+    this.compileJobs.add(job)
+    await job
+    if (this.disposed) return
+    // 纹理由预上传泵分帧上传；超时或队列清空则放行，交给首帧按需上传。
+    const deadline = performance.now() + 15000
+    while (
+      !this.disposed &&
+      performance.now() < deadline &&
+      textures.some((texture) => !this.uploaded.has(texture)) &&
+      this.preuploadQueue.length > 0
+    ) {
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 16))
+    }
   }
 
   private schedulePreupload(): void {
@@ -399,10 +454,13 @@ export class CampusExperience {
         if (misses < 150) {
           this.preuploadMisses.set(texture, misses)
           retry.push(texture)
+        } else {
+          this.uploaded.add(texture)
         }
         continue
       }
       this.renderer.initTexture(texture)
+      this.uploaded.add(texture)
       uploaded++
     }
     this.preuploadQueue.push(...retry)

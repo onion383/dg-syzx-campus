@@ -153,10 +153,20 @@ export function requestHeroAssets(manager: THREE.LoadingManager, shared: ReturnT
     const id = asset.url.slice('models/'.length, -4)
     const probe = loadTextureWithRetry(manager, assetUrl('reflections/' + id + '.webp'), '#3a4a54')
     probe.colorSpace = THREE.SRGBColorSpace
-    const gltf = loader.loadAsync(assetUrl(asset.url))
-    return { asset, id, probe, gltf }
+    const url = assetUrl(asset.url)
+    manager.itemStart(url)
+    // 预取阶段只下载 GLB 字节流（纯网络 I/O）；解压/解析与场景构建留到首帧后由 loadBlenderHeroes 触发，
+    // 这样提前下载不会占用首屏主线程。
+    const buffer = fetch(url)
+      .then(res => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        return res.arrayBuffer()
+      })
+      .finally(() => manager.itemEnd(url))
+    buffer.catch(() => {})
+    return { asset, id, probe, buffer }
   })
-  return { index: shared.index, models, zone }
+  return { index: shared.index, models, zone, loader }
 }
 
 /**
@@ -196,10 +206,12 @@ export function loadBlenderHeroes(
   }
 
   const decorate = requests.zone === 'gate' ? null : createFacades(materials, manager, colliders)
-  for (const { asset, id, probe, gltf } of requests.models) {
+  const resourcePath = assetUrl('models/')
+  for (const { asset, id, probe, buffer } of requests.models) {
     // 立面和碰撞盒也完成后再通知加载管理器。
     const marker = 'hero:' + asset.url
     manager.itemStart(marker)
+    const gltf = buffer.then(bytes => requests.loader.parseAsync(bytes, resourcePath))
     void Promise.all([gltf, requests.index]).then(([result, data]) => {
       const model = result.scene
       model.name = `blender-${asset.ids.join('-')}`

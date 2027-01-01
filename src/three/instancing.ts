@@ -3,9 +3,9 @@ import * as THREE from 'three'
 // 跨父级合并同类 InstancedMesh，并按世界网格分块：
 // 同一个（几何形状 + 材质 + 阴影/渲染顺序/层）的实例批次，在校园里往往被拆成几十个
 // 独立的 InstancedMesh（每栋楼、每个构件各建一个），每个都要一次 draw call。
-// 这里把各网格的世界变换烘焙进实例矩阵，合并成每个 128m 网格一块、开启视锥剔除的批次：
+// 这里把各网格的世界变换烘焙进实例矩阵，合并成每个 512m 网格一块、开启视锥剔除的批次：
 // 实例总数、每个实例的矩阵与颜色、材质、阴影、三角形数、画面完全一致，只是提交次数更少。
-export const INSTANCE_CELL_SIZE = 128
+export const INSTANCE_CELL_SIZE = 512
 
 // 运行时会被切换可见性的节点（体育馆日/夜屋面字），不能脱离父级合并。
 const DYNAMIC_GROUPS = new Set(['gym-day', 'gym-anniversary'])

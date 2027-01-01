@@ -24,6 +24,7 @@ const loadingStage = ref<LoadingStage>('download')
 const pose = ref<PlayerMapPose | null>(null)
 const destination = ref('')
 const waitingForPlace = ref(false)
+const preparingEntry = ref(false)
 const anniversary = ref(false)
 const viewpoints = [
   { name: '东南门 · 门卫室', x: 519, y: gateApproach.end + 31, yaw: -.69, pitch: .085 },
@@ -170,12 +171,24 @@ watch(destination, () => {
   updateDestination()
 })
 
-function enter(): void {
+async function enter(): Promise<void> {
+  if (preparingEntry.value || !experience) return
   const place = viewpoints.find(p => p.name === destination.value)
-  if (place) experience?.teleportToMap(place.x, place.y, place.yaw, place.pitch)
-  else if(destination.value==='gate') experience?.resetPlayer()
+  if (place) experience.teleportToMap(place.x, place.y, place.yaw, place.pitch)
+  else if(destination.value==='gate') experience.resetPlayer()
   destination.value=''
-  experience?.enter()
+  // 场景资源（分区模型、shader、纹理上传、阴影）还没准备完时先等一会儿再进入，
+  // 避免进入后走到接缝处才开始编译/上传导致掉帧。
+  if (!experience.preparedForEntry) {
+    preparingEntry.value = true
+    try {
+      await experience.waitForEntry()
+    } finally {
+      preparingEntry.value = false
+    }
+    if (!experience) return
+  }
+  experience.enter()
 }
 
 function togglePad(): void {
@@ -302,8 +315,8 @@ function exitTour(): void {
             体育馆 · 三十周年校庆布置
             <input v-model="anniversary" type="checkbox" @change="experience?.setGymAnniversary(anniversary)" />
           </label>
-          <button class="enter-button" :disabled="status !== 'ready' || waitingForPlace" type="button" @click="enter">
-          <span>{{ waitingForPlace ? '正在加载所选地点…' : destination ? '前往所选地点' : started ? '继续漫游' : '进入校园' }}</span>
+          <button class="enter-button" :disabled="status !== 'ready' || waitingForPlace || preparingEntry" type="button" @click="enter">
+          <span>{{ preparingEntry ? '正在准备场景资源…' : waitingForPlace ? '正在加载所选地点…' : destination ? '前往所选地点' : started ? '继续漫游' : '进入校园' }}</span>
           <span class="arrow" aria-hidden="true">→</span>
         </button>
 
